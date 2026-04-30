@@ -40,9 +40,13 @@ export async function handleChat(req: ChatRequest): Promise<NPCActionResponse> {
   // `output_config` is the canonical parameter for structured outputs; cast through
   // `unknown` so we don't depend on a specific @anthropic-ai/sdk version having it
   // surfaced in MessageCreateParams. The runtime API accepts it.
+  // max_tokens caps each NPC turn. The structured response must fit *entirely*
+  // within this budget (truncation mid-JSON = parse failure), so leave 2x headroom
+  // over a typical reply: ~80 tokens of JSON scaffolding + ~80 tokens reply_he +
+  // ~80 tokens reply_en ≈ 240 typical, 500 is comfortable.
   const response = await client.messages.create({
     model: "claude-opus-4-7",
-    max_tokens: 1024,
+    max_tokens: 500,
     system: [
       {
         type: "text",
@@ -159,7 +163,7 @@ ${expectedFacts || "  (none — you are not expecting any specific information)"
 - Never reveal a secret fact before its trust threshold is met.
 - If the player communicates an expected fact (received_facts), react genuinely in your reply_he as your character would react to receiving that information for the first time.
 - Hebrew calibration: if the player writes broken or beginner Hebrew, respond in simple Hebrew. If they write nuanced Hebrew, match them. Never refuse to engage because the Hebrew is imperfect — that's the whole point.
-- Length: keep replies short. 1-3 sentences is usually right. Real conversation, not monologue.`;
+- Length: keep reply_he VERY short. Aim for 1 sentence; 2 sentences max except for genuinely pivotal moments (e.g. revealing a secret). Target under ~20 Hebrew words. The player should be doing most of the talking. Long replies bore the player and slow the game. reply_en is a faithful translation, so it tracks the same length.`;
 }
 
 function buildMessages(
