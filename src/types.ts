@@ -1,5 +1,9 @@
 // Shared types used by both the client engine and server.
-// The Level shape here is the contract a future Level Designer will produce.
+// The Level shape here is the contract the Level Designer produces.
+//
+// DESIGN PRINCIPLE: keep what the curator must specify minimal. Conversational
+// craft (when to drop hints, how to gate secrets, how to recover from confused
+// players) is encoded in the engine via NPC archetypes — NOT in level data.
 
 export type Mood =
   | "neutral"
@@ -18,20 +22,36 @@ export interface Vec2 {
 
 export interface Fact {
   id: string;
-  // Short label shown to the player when they "learn" the fact.
+  // Short label shown to the player when they "learn" the fact (e.g., a chip in the UI).
   label_he: string;
   label_en: string;
-  // The actual content the model uses when sharing or recognizing the fact.
-  // For "secret" facts, this is what the player must communicate.
+  // The actual content the model shares with the player or recognizes from them.
   content_he: string;
   content_en: string;
 }
+
+// ---- NPC: archetype-driven, not free-text ----
+
+// The role this NPC plays in the level's social puzzle. Drives the bulk of
+// conversational behavior — when to share, when to gate, when to hint.
+export type NPCArchetype =
+  | "secret_holder" // Has info the player needs. Reluctant to share. Drops subtle
+  //   hints when player is on the right track. Never flat refusal.
+  | "secret_recipient" // Waiting for specific info. Won't dispense; recognizes
+  //   when delivered. Gently nudges player toward what they're waiting for.
+  | "helper" // Knows context/hints about the level. Warm, supportive. Useful when
+  //   the player feels stuck.
+  | "bystander"; // Off-quest flavor. Casual. May know nothing relevant.
+
+// Tone/temperament. Orthogonal to archetype — a secret_holder can be warm OR
+// suspicious; both produce playable, coherent characters.
+export type NPCDisposition = "warm" | "reserved" | "suspicious" | "jovial";
 
 export interface NPCDefinition {
   id: string;
   name_he: string;
   name_en: string;
-  // Tile coordinates (multiplied by tile size at render time).
+  // Tile coordinates.
   position: Vec2;
   // Visual identity — drives both top-down sprite color and chat portrait theme.
   theme: {
@@ -39,34 +59,48 @@ export interface NPCDefinition {
     accent: string; // hair / accent color
     skin: string;
   };
-  // Free-form persona text — the heart of the NPC's voice.
-  persona: string;
-  // Initial trust level (0–5).
+  // The two structured fields that drive most conversational behavior.
+  archetype: NPCArchetype;
+  disposition: NPCDisposition;
+  // OPTIONAL extra flavor — a sentence or two of additional character notes.
+  // Most NPCs work great with archetype + disposition alone.
+  flavor?: string;
+  // Initial trust level (0–5). The persona generator picks a sensible default
+  // per archetype if you set 0; non-zero overrides.
   initialTrust: number;
-  // Trust threshold required to share each secret fact.
-  trustToShare: Record<string, number>;
-  // Fact IDs this NPC knows (and may share when trust is high enough).
+  // Fact IDs this NPC knows (and may share when appropriate to archetype).
   knows: string[];
   // Fact IDs this NPC is hoping to receive from the player.
-  // When the player communicates this fact, the NPC's response will set
-  // received_facts: [factId], which the engine uses for win conditions.
   expects: string[];
   // Initial mood at session start.
   initialMood: Mood;
 }
 
-export type WinCondition =
+// ---- Grading metric: what the level is *trying* to teach/test ----
+
+export type GradingMetric =
   | {
+      // Default for social puzzles. Win = the right fact reaches the right NPC.
       type: "fact_delivered";
       npcId: string;
       factId: string;
     }
   | {
-      type: "all_npcs_happy";
+      // For vocabulary-focused levels. Player wins/grades by using target words
+      // during conversation. (Wired in editor; runtime falls back to free_play
+      // until the grader is implemented.)
+      type: "vocabulary_used";
+      targetWords: string[]; // Hebrew words/lemmas to score against
+      // Minimum count required; if undefined, all targets must appear.
+      minCount?: number;
+    }
+  | {
+      // Open-ended: no win condition, no auto-grading. Useful for free practice.
+      type: "free_play";
     };
 
 export interface LevelDefinition {
-  id: string;
+  id: string; // slug; unique
   title_he: string;
   title_en: string;
   objective_he: string;
@@ -77,7 +111,9 @@ export interface LevelDefinition {
   spawn: Vec2;
   npcs: NPCDefinition[];
   facts: Fact[];
-  win: WinCondition;
+  // What the level is trying to test/grade. Drives win condition for fact_delivered;
+  // shapes feedback for vocabulary_used; no-op for free_play.
+  grading: GradingMetric;
 }
 
 // ---- Runtime state ----
@@ -85,31 +121,26 @@ export interface LevelDefinition {
 export interface NPCRuntimeState {
   trust: number;
   mood: Mood;
-  // Facts this NPC has shared with the player so far.
   shared: string[];
-  // Facts this NPC has received from the player so far.
   received: string[];
 }
 
 export interface ChatMessage {
   role: "player" | "npc";
-  // Text shown in the panel (Hebrew).
   text: string;
-  // Optional English translation, shown when player toggles translate.
   translation?: string;
-  // Mood the NPC was expressing on this line (only set on npc role).
   mood?: Mood;
 }
 
 export interface GameRuntimeState {
   levelId: string;
-  player: Vec2; // pixel-precise position
+  player: Vec2;
   facing: "up" | "down" | "left" | "right";
-  knownFacts: string[]; // facts the player has learned
+  knownFacts: string[];
   npcs: Record<string, NPCRuntimeState>;
-  chats: Record<string, ChatMessage[]>; // per-NPC conversation history
+  chats: Record<string, ChatMessage[]>;
   status: "playing" | "won";
-  activeChat: string | null; // npcId currently being talked to, or null
+  activeChat: string | null;
 }
 
 // ---- API contract ----
@@ -131,3 +162,53 @@ export interface NPCActionResponse {
   shared_facts: string[];
   received_facts: string[];
 }
+
+// ---- Editor-facing constants (re-exported for forms) ----
+
+export const ARCHETYPES: NPCArchetype[] = [
+  "secret_holder",
+  "secret_recipient",
+  "helper",
+  "bystander",
+];
+
+export const DISPOSITIONS: NPCDisposition[] = [
+  "warm",
+  "reserved",
+  "suspicious",
+  "jovial",
+];
+
+export const TILE_TYPES: TileType[] = ["stone", "grass", "wall", "path", "water"];
+
+// Pre-baked theme palettes (matched to the NPCPortrait hair shapes via NPC id).
+// Editor uses these as visual swatches.
+export const THEME_PRESETS: Array<{
+  name: string;
+  theme: NPCDefinition["theme"];
+}> = [
+  {
+    name: "Crimson",
+    theme: { primary: "#c44545", accent: "#3a1e1e", skin: "#e8c39e" },
+  },
+  {
+    name: "Slate",
+    theme: { primary: "#3a6b9c", accent: "#1f2d3d", skin: "#e8c39e" },
+  },
+  {
+    name: "Olive",
+    theme: { primary: "#5e8a3a", accent: "#2d3d1e", skin: "#e8c39e" },
+  },
+  {
+    name: "Mustard",
+    theme: { primary: "#c79545", accent: "#4a3618", skin: "#e8c39e" },
+  },
+  {
+    name: "Plum",
+    theme: { primary: "#7a4a8c", accent: "#2e1a35", skin: "#e8c39e" },
+  },
+  {
+    name: "Teal",
+    theme: { primary: "#3a8a8a", accent: "#1a3535", skin: "#e8c39e" },
+  },
+];

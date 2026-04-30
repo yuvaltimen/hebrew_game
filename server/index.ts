@@ -2,7 +2,14 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import { handleChat } from "./chat.js";
-import type { ChatRequest } from "../src/types.js";
+import {
+  deleteLevel,
+  getLevel,
+  listLevels,
+  saveLevel,
+  seedIfMissing,
+} from "./levels.js";
+import type { ChatRequest, LevelDefinition } from "../src/types.js";
 
 const app = express();
 app.use(cors());
@@ -12,10 +19,91 @@ app.get("/api/health", (_req, res) => {
   res.json({ ok: true });
 });
 
+// ---- Levels ----
+
+app.get("/api/levels", async (_req, res) => {
+  try {
+    const levels = await listLevels();
+    // Return summary first (id/title) — full bodies on the same call to keep it simple.
+    res.json({ levels });
+  } catch (err) {
+    console.error("[GET /api/levels]", err);
+    res.status(500).json({ error: errorMessage(err) });
+  }
+});
+
+app.get("/api/levels/:id", async (req, res) => {
+  try {
+    const level = await getLevel(req.params.id);
+    if (!level) {
+      res.status(404).json({ error: "not found" });
+      return;
+    }
+    res.json(level);
+  } catch (err) {
+    console.error("[GET /api/levels/:id]", err);
+    res.status(500).json({ error: errorMessage(err) });
+  }
+});
+
+app.put("/api/levels/:id", async (req, res) => {
+  try {
+    const body = req.body as LevelDefinition;
+    if (!body || body.id !== req.params.id) {
+      res.status(400).json({ error: "id mismatch between url and body" });
+      return;
+    }
+    await saveLevel(body);
+    res.json({ ok: true, id: body.id });
+  } catch (err) {
+    console.error("[PUT /api/levels/:id]", err);
+    res.status(400).json({ error: errorMessage(err) });
+  }
+});
+
+app.post("/api/levels", async (req, res) => {
+  try {
+    const body = req.body as LevelDefinition;
+    if (!body || !body.id) {
+      res.status(400).json({ error: "missing level body or id" });
+      return;
+    }
+    const existing = await getLevel(body.id);
+    if (existing) {
+      res
+        .status(409)
+        .json({ error: `level "${body.id}" already exists; use PUT to update` });
+      return;
+    }
+    await saveLevel(body);
+    res.status(201).json({ ok: true, id: body.id });
+  } catch (err) {
+    console.error("[POST /api/levels]", err);
+    res.status(400).json({ error: errorMessage(err) });
+  }
+});
+
+app.delete("/api/levels/:id", async (req, res) => {
+  try {
+    await deleteLevel(req.params.id);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("[DELETE /api/levels/:id]", err);
+    res.status(500).json({ error: errorMessage(err) });
+  }
+});
+
+// ---- Chat ----
+
 app.post("/api/chat", async (req, res) => {
   try {
     const body = req.body as ChatRequest;
-    if (!body || !body.levelId || !body.npcId || typeof body.message !== "string") {
+    if (
+      !body ||
+      !body.levelId ||
+      !body.npcId ||
+      typeof body.message !== "string"
+    ) {
       res.status(400).json({ error: "missing required fields" });
       return;
     }
@@ -23,10 +111,13 @@ app.post("/api/chat", async (req, res) => {
     res.json(result);
   } catch (err) {
     console.error("[/api/chat]", err);
-    const message = err instanceof Error ? err.message : String(err);
-    res.status(500).json({ error: message });
+    res.status(500).json({ error: errorMessage(err) });
   }
 });
+
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
 
 const PORT = Number(process.env.PORT) || 3001;
 
@@ -36,6 +127,9 @@ if (!process.env.ANTHROPIC_API_KEY) {
   );
 }
 
-app.listen(PORT, () => {
-  console.log(`server: listening on http://localhost:${PORT}`);
-});
+(async () => {
+  await seedIfMissing();
+  app.listen(PORT, () => {
+    console.log(`server: listening on http://localhost:${PORT}`);
+  });
+})();

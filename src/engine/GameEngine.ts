@@ -105,16 +105,20 @@ export function checkWin(
   state: GameRuntimeState,
   level: LevelDefinition,
 ): "playing" | "won" {
-  switch (level.win.type) {
+  // Win condition is derived from the grading metric. Only fact_delivered has
+  // an autodetectable win at runtime today; vocabulary_used and free_play don't
+  // auto-win during play (a future grader pass would handle vocabulary scoring).
+  switch (level.grading.type) {
     case "fact_delivered": {
-      const npc = state.npcs[level.win.npcId];
+      const npc = state.npcs[level.grading.npcId];
       if (!npc) return state.status;
-      return npc.received.includes(level.win.factId) ? "won" : state.status;
+      return npc.received.includes(level.grading.factId)
+        ? "won"
+        : state.status;
     }
-    case "all_npcs_happy": {
-      const allHappy = Object.values(state.npcs).every((n) => n.mood === "happy");
-      return allHappy ? "won" : state.status;
-    }
+    case "vocabulary_used":
+    case "free_play":
+      return state.status;
   }
 }
 
