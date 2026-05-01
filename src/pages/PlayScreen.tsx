@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GameView } from "../components/GameView";
 import { ChatPanel } from "../components/ChatPanel";
-import { ObjectiveBanner } from "../components/ObjectiveBanner";
+import { ProgressPanel } from "../components/ProgressPanel";
 import { WinScreen } from "../components/WinScreen";
 import { getLevel } from "../api/levels";
 import {
@@ -205,12 +205,14 @@ function PlayInner({
   }, [level]);
 
   return (
-    <div className="app">
-      <ObjectiveBanner level={level} state={state} />
+    <div className="app play-app">
       <button className="exit-btn" type="button" onClick={onExit}>
         ← Levels
       </button>
-      <GameView level={level} state={state} highlightedNpc={highlightedNpc} />
+      <div className="play-stage">
+        <GameView level={level} state={state} highlightedNpc={highlightedNpc} />
+      </div>
+      <ProgressPanel level={level} state={state} />
       {state.activeChat && (
         <ChatPanel
           level={level}

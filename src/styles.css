@@ -37,78 +37,320 @@ body,
     radial-gradient(circle at 50% 0%, #2a221b 0%, var(--bg-deep) 60%);
 }
 
-/* ---------- Objective banner ---------- */
+/* ---------- Play layout (canvas + side panel) ---------- */
 
-.objective-banner {
-  position: absolute;
-  top: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: rgba(20, 16, 12, 0.85);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 10px 18px;
-  min-width: 480px;
-  max-width: 80vw;
-  z-index: 5;
-  backdrop-filter: blur(8px);
+.play-app {
+  flex-direction: row !important;
+  align-items: stretch !important;
+  justify-content: stretch !important;
 }
 
-.objective-row {
+.play-stage {
+  flex: 1;
   display: flex;
   align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
+  justify-content: center;
+  min-width: 0;
 }
 
-.objective-label {
+/* ---------- Progress panel (right sidebar, always visible) ---------- */
+
+.progress-panel {
+  width: 340px;
+  flex-shrink: 0;
+  height: 100vh;
+  background: rgba(20, 16, 12, 0.96);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  z-index: 12; /* sits above the chat overlay so it stays visible during chat */
+  backdrop-filter: blur(10px);
+}
+
+.progress-objective {
+  padding: 24px 22px 20px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(
+    to bottom,
+    rgba(255, 196, 107, 0.04),
+    transparent
+  );
+}
+
+.progress-eyebrow {
+  display: inline-block;
   font-size: 10px;
-  letter-spacing: 1.5px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
   color: var(--accent);
   font-weight: 700;
 }
 
-.objective-text-he {
+.progress-objective h2 {
+  margin: 8px 0 4px;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.3;
+}
+
+.progress-objective-en {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-dim);
+  font-style: italic;
+}
+
+.progress-learned {
+  flex: 1;
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.progress-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.progress-count {
+  font-size: 11px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, 0.04);
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+
+.progress-empty {
+  padding: 32px 12px;
+  text-align: center;
+  color: var(--text-faint);
+}
+
+.progress-empty p {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-style: italic;
+}
+
+.progress-empty-en {
+  font-size: 12px !important;
+}
+
+.fact-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ---------- Fact cards ---------- */
+
+.fact-card {
+  position: relative;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  animation: unlock-in 380ms cubic-bezier(0.2, 0.85, 0.3, 1);
+  transition: opacity 0.3s, transform 0.3s;
+}
+
+.fact-card-header {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.fact-card h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  flex: 1;
+  min-width: 0;
+}
+
+.fact-card-label-en {
+  font-size: 10px;
+  color: var(--text-faint);
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.fact-card-marker {
+  font-size: 12px;
+  color: var(--accent);
+  margin-right: 2px;
+}
+
+.fact-card-content {
+  margin: 8px 0 4px;
+  padding: 0;
+  font-size: 14px;
+  color: var(--text);
+  line-height: 1.45;
+  font-weight: 500;
+  border: none;
+}
+
+.fact-card-content-en {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-dim);
+  font-style: italic;
+  line-height: 1.4;
+}
+
+/* ---- Secret variant: gold border, glow, emphasized ---- */
+
+.fact-card-secret {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 196, 107, 0.08),
+    rgba(255, 196, 107, 0.02) 50%,
+    var(--bg-elev) 100%
+  );
+  border-color: rgba(255, 196, 107, 0.55);
+  box-shadow:
+    0 0 0 1px rgba(255, 196, 107, 0.15),
+    0 8px 24px rgba(0, 0, 0, 0.4);
+  animation:
+    unlock-in 460ms cubic-bezier(0.2, 0.85, 0.3, 1),
+    secret-pulse 1.8s ease-out 200ms;
+}
+
+.fact-card-secret h3 {
+  color: var(--accent);
+  letter-spacing: 0.2px;
+}
+
+.fact-card-secret .fact-card-content {
   font-size: 15px;
   font-weight: 600;
   color: var(--text);
 }
 
-.objective-text-en {
-  font-size: 12px;
-  color: var(--text-dim);
+.fact-card-secret .fact-card-marker {
+  color: var(--accent);
+  text-shadow: 0 0 8px rgba(255, 196, 107, 0.6);
 }
 
-.known-facts {
-  margin-top: 8px;
+/* ---- Delivered (post-win) state ---- */
+
+.fact-card-delivered {
+  opacity: 0.85;
+}
+
+.fact-card-delivered .fact-card-marker,
+.fact-card-delivered h3 {
+  color: rgb(140, 220, 170);
+}
+
+.fact-card-delivered {
+  border-color: rgba(140, 220, 170, 0.5);
+  background: linear-gradient(
+    135deg,
+    rgba(140, 220, 170, 0.06),
+    rgba(140, 220, 170, 0.01) 50%,
+    var(--bg-elev) 100%
+  );
+}
+
+/* ---- Deliver hint ("↪ Deliver to: <NPC>") ---- */
+
+.fact-card-deliver {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(255, 196, 107, 0.3);
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
 }
 
-.facts-label {
-  font-size: 10px;
-  letter-spacing: 1.5px;
-  color: var(--text-dim);
+.fact-card-deliver-arrow {
+  color: var(--accent);
+  font-size: 14px;
   font-weight: 700;
 }
 
-.fact-chip {
-  background: rgba(255, 196, 107, 0.12);
-  border: 1px solid rgba(255, 196, 107, 0.4);
-  color: var(--accent);
-  padding: 3px 9px;
-  border-radius: 12px;
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.controls-hint {
-  margin-top: 8px;
-  font-size: 11px;
+.fact-card-deliver-label {
   color: var(--text-faint);
   letter-spacing: 0.5px;
+  text-transform: uppercase;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.fact-card-deliver-name {
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.fact-card-deliver-done {
+  border-top-color: rgba(140, 220, 170, 0.3);
+}
+
+.fact-card-deliver-done .fact-card-deliver-arrow {
+  color: rgb(140, 220, 170);
+}
+
+.fact-card-deliver-done .fact-card-deliver-label {
+  color: rgb(140, 220, 170);
+}
+
+/* ---- Animations ---- */
+
+@keyframes unlock-in {
+  0% {
+    opacity: 0;
+    transform: translateX(20px) scale(0.96);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes secret-pulse {
+  0% {
+    box-shadow:
+      0 0 0 1px rgba(255, 196, 107, 0.6),
+      0 0 40px rgba(255, 196, 107, 0.5),
+      0 8px 24px rgba(0, 0, 0, 0.4);
+  }
+  100% {
+    box-shadow:
+      0 0 0 1px rgba(255, 196, 107, 0.15),
+      0 8px 24px rgba(0, 0, 0, 0.4);
+  }
+}
+
+/* ---- Footer ---- */
+
+.progress-footer {
+  padding: 14px 22px 18px;
+  border-top: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.progress-footer p {
+  margin: 0;
+  font-size: 10px;
+  color: var(--text-faint);
+  letter-spacing: 0.5px;
+  text-align: center;
 }
 
 /* ---------- Game canvas ---------- */
@@ -131,7 +373,11 @@ body,
 
 .chat-overlay {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  /* Leave room for the always-visible right ProgressPanel (340px). */
+  right: 340px;
+  bottom: 0;
   background: rgba(8, 6, 4, 0.65);
   backdrop-filter: blur(4px);
   display: flex;
@@ -151,7 +397,9 @@ body,
 }
 
 .chat-panel {
-  width: min(900px, 92vw);
+  /* 92% of the constrained overlay (which excludes the right panel),
+     not 92vw — otherwise the panel overflows on narrower screens. */
+  width: min(900px, 92%);
   height: min(620px, 86vh);
   background: var(--bg-elev);
   border: 1px solid var(--border);
