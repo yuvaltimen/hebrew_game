@@ -142,6 +142,7 @@ Inside an NPC:
 - **Knows** — checkboxes for which facts this NPC knows. A `secret_holder` shares these (when trust is high enough). A `helper` shares freely.
 - **Expects** — checkboxes for which facts this NPC is *waiting for* the player to bring them. A `secret_recipient` triggers a win when they receive an expected fact.
 - **Flavor** — optional sentence or two of extra character notes. *Most NPCs work fine without this.* Use sparingly.
+- **🧪 Mock responses** — *only visible if you've enabled Designer Mode (see below).* Lets you stub canned NPC replies for fast level testing without the LLM.
 
 #### Facts
 
@@ -152,6 +153,19 @@ A collapsible list. Each fact has:
 - **Hebrew content** and **English content** — the actual text. *This is what the AI character will literally say or recognize.* Make it specific and concrete.
 
 The content is what matters most. If you write `המפתח האדום נמצא מתחת לעציץ`, that's the exact secret. The player has to communicate something close enough in meaning to win.
+
+### Designer Mode (curator-only)
+
+The level builder has a hidden curator-only feature called **Designer Mode**. It does two things students cannot access:
+
+1. Adds a **🧪 Mock mode** toggle during play. When on, NPC replies come from canned, keyword-matched responses you author per NPC — no LLM call, no token cost, instant. Useful for verifying level flow before unleashing real students on it.
+2. Adds a **🧪 Mock responses** section inside each NPC's editor row, where you author those canned replies.
+
+**To enable:** on the start screen, click the small **"Designer access"** link below the tagline. A prompt appears asking for the **designer token** — a server-side secret your developer has set in the deployment's environment. Paste it. The link turns purple and reads **"🧪 Designer mode active — click to sign out."** The setting persists in your browser; sign out anytime via the same link.
+
+**How it stays safe from students:** the token lives only in the server's environment. Without it, the toggle is invisible, the Mock Responses editor section doesn't render, and even if a student crafted a `mock:true` request manually, the server rejects it with `403`. Designer Mode is fully local to whichever browser has authenticated.
+
+You'll see Designer Mode used throughout Step 7 of the next section and as **Path C** of the Café walkthrough.
 
 ---
 
@@ -286,11 +300,69 @@ Notice that the editor lets you save inconsistent setups — for instance, picki
 
 For this level: confirm Dana's **Expects** list contains `apology_message`. If you forgot, the level can't be won.
 
-### Step 6 — save and test
+### Step 6 — save
 
 Click **Save**. The file `level_definitions/cafe.json` is written to disk.
 
-Click **Save & Test** to enter Play mode. You'll spawn at the entrance and can walk around your new café.
+### Step 7 (optional but recommended) — author mock responses for fast testing
+
+If Designer Mode is enabled (Section 2), this step is where you stub out the level's critical path so you can verify the flow without spending tokens or waiting for the LLM. Skip this if you'd rather jump straight into a real conversation.
+
+Each plot-critical NPC needs at least two mock responses: one that hits the trigger phrase you'd expect a player to use, and a **catch-all** (empty keywords) so unmatched messages still get a sensible canned reply.
+
+**For Erez** (the secret holder):
+1. Expand his row in the NPC list.
+2. Expand the **🧪 Mock responses** section.
+3. Click **+ Add mock response**:
+   - Trigger keywords: `מאיה, recipe, מתכון, dana, דנה`
+   - Hebrew reply: `תקשיב... זה נכון. אני שומר את המתכון. אני מצטער, אני רוצה להחזיר.`
+   - English reply: `Listen — it's true. I have the recipe. I'm sorry, I want to give it back.`
+   - Mood: surprised
+   - Trust delta: +2
+   - **Shared facts: check `apology_message`** ← *this is the load-bearing field.* Without checking it, the engine doesn't record that the fact was revealed, no chip appears, and the win condition can never trigger.
+4. Click **+ Add mock response** again, this time a catch-all:
+   - Trigger keywords: leave empty
+   - Hebrew reply: `סליחה, האם אנחנו מכירים?`
+   - English reply: `Sorry, do I know you?`
+   - Mood: reserved
+
+**For Dana** (the secret recipient):
+1. Add a mock with triggers `מצטער, sorry, מתכון, recipe, ארז, erez`:
+   - Hebrew reply: `אז זה היה ארז כל הזמן... הבנתי.`
+   - English reply: `So it was Erez all along... I understand.`
+   - Mood: surprised
+   - Trust delta: +1
+   - **Received facts: check `apology_message`** ← *this is the field that triggers the win.* Without it, Dana's reply might feel right narratively but the level won't end.
+2. Add a catch-all with empty keywords and a brief, in-character reply.
+
+**For Maya** (the helper):
+1. Add a mock with triggers `שלום, hello, who, מי, ארז, erez, דנה, dana`:
+   - Hebrew reply: `אלה דנה וארז. סיפור ארוך — הם היו חברים פעם.`
+   - English reply: `That's Dana and Erez. Long story — they used to be friends.`
+   - Mood: warm
+   - **Shared facts: check `recipe_history` and `dana_avoids_erez`**
+
+You can ignore Gil — he's a bystander, not on the critical path. If a player happens to talk to him during a mock test, they'll get the catch-all "no canned response defined" fallback, which is fine.
+
+**Order matters.** The matcher walks each NPC's mock list top-to-bottom and returns the first whose keywords appear in the player's message. Use the **↑** arrows to reorder. Put your most specific triggers first; catch-alls always last.
+
+Click **Save** again — mock responses are part of the level data, written to `level_definitions/cafe.json`.
+
+### Step 8 — test
+
+Click **Save & Test** to enter Play mode. You'll spawn at the entrance.
+
+If Designer Mode is on, you'll see a **🧪 Mock OFF** button in the top-right corner of the play area. Click it once — it turns purple and reads **🧪 Mock ON**. From now on, every chat is canned (no LLM, no cost). The chat panel itself shows a purple "Mock mode" banner so you never lose track of which mode you're in.
+
+Walk through your level:
+
+1. Talk to Maya, type `שלום` → she replies, `recipe_history` and `dana_avoids_erez` chips appear in the right panel.
+2. Talk to Erez, type `מתכון` → he gives the apology speech, the gold **secret** card slides into the panel with **"↪ Deliver to: דנה"**.
+3. Walk to Dana, type `מצטער` → recognition reply, the secret card transitions to the green **"Delivered ✓"** state, the win screen appears.
+
+Total time: ~30 seconds. If any step misfired, you know exactly which NPC's mock to fix — most often it's a missing checkbox in the `shared_facts` / `received_facts` lists.
+
+When the mocked flow works, click 🧪 again to flip Mock OFF, hit reset on the win screen, and play through with real Hebrew. That's the level your students will see.
 
 ---
 
@@ -341,6 +413,23 @@ An advanced speaker plays the *same level* differently:
 
 **Same level. Same NPCs. Same win condition. Two completely different conversations.** That's the goal.
 
+### Path C — testing flow in Mock Mode (curator only)
+
+If you completed Step 7 above, here's what your test playthrough looks like:
+
+1. From the start screen, click **Play** on The Café. Spawn near the entrance.
+2. Click **🧪 Mock OFF** in the corner. It flips to **🧪 Mock ON** (purple).
+3. Walk to Maya, press Space. The chat panel shows a purple "Mock mode" banner. Type `שלום` and send. Instant canned reply; the **recipe story** and **Dana avoids Erez** chips appear in the right panel.
+4. Walk to Erez. Type `מתכון`. Instant canned apology; the gold **secret card** slides in with **"↪ Deliver to: דנה."**
+5. Walk to Dana. Type `מצטער`. Instant recognition reply; the secret card transitions to **"Delivered ✓"** in green. Win screen.
+
+Around 30 seconds, no Hebrew skill required, no LLM tokens spent. If any step fails, the failure is **in your level data**, not in the model:
+- Chip didn't appear after Maya? → check that `shared_facts: ["recipe_history", "dana_avoids_erez"]` is checked in Maya's mock.
+- Erez gave the catch-all reply instead of the apology? → check the keyword you typed is actually in his mock's trigger list (or add it).
+- Dana acknowledged but win didn't trigger? → check Dana's `expects` list contains `apology_message` AND her mock's `received_facts: ["apology_message"]` is checked.
+
+Mock mode separates "is the level shape right?" from "does the model behave?" — two different debugging tasks. Mock mode tests the first; turn it off to test the second.
+
 ### Why this level is more complex than the courtyard
 
 - **More NPCs** (4 vs 3).
@@ -377,6 +466,18 @@ The Hebrew content of a fact is the exact thing the player has to communicate. C
 ### Trust through context, not flattery
 
 The engine raises trust when the player demonstrates context (mentioning other characters, showing they know the situation). It's *not* a sycophancy meter — saying `אני אדם טוב` doesn't help. Designs that reward the player for piecing things together feel earned.
+
+### Mock-mode test patterns
+
+When you author mock responses for testing, focus on the **critical path** — the sequence of events that must succeed for the level to be winnable:
+
+- **The reveal**: a mock on every `secret_holder` whose `shared_facts` checkbox includes the fact the player needs to learn. Without this, no chip ever appears in the panel.
+- **The recognition**: a mock on every `secret_recipient` whose `received_facts` checkbox includes the win-condition fact. Without this, the win never triggers no matter what the player says.
+- **The catch-all**: an entry with empty `when` keywords on each plot-critical NPC, returning a benign in-character reply. Without this, an unmatched message gets the engine's default `[mock] no canned response defined` placeholder — that's fine for development but breaks immersion if you're showing the level off.
+
+Don't bother mocking helpers and bystanders unless they're load-bearing — they're not on the critical path, and the LLM handles them well at zero added complexity.
+
+A useful test discipline: **author mocks BEFORE first turning Mock mode on.** That way your first playthrough is also your first test of whether the mocks themselves are correct — you find both kinds of bugs (level design + mock setup) in one pass.
 
 ---
 
@@ -421,6 +522,10 @@ The current builder is intentionally minimal. It's a scaffolding for future expa
 4. **Level export/import.** A "Download JSON" button on each level card and an "Upload JSON" on the start screen. Makes it possible for teachers to share levels via email or a shared folder. The validator already exists server-side; reuse it.
 
 5. **Real-time validation in the editor.** Show inline warnings for unwinnable setups: e.g., "Dana expects `apology_message` but no NPC knows it" or "win condition targets a fact that no NPC expects." Keep it as warnings, not errors — sometimes you're mid-edit.
+
+6. **Lock down editor write routes.** Today `POST/PUT/DELETE /api/levels` are open to anyone with the URL — only mock-mode and the Mock Responses editor section are gated by the designer token. The same `isDesigner(req)` middleware that protects mock chat should wrap level-editing routes (~6 lines). Without this, a curious student could delete the courtyard or save a level with garbage in it. Read endpoints stay open — students need them.
+
+7. **Mock-mode validation pass.** Static check before save: warn if the level's grading-target fact has no mock that sets `received_facts` on the recipient, or if any `secret_holder`'s mocks never set `shared_facts`. Catches the most common mock-authoring mistakes without running a playthrough.
 
 ### Tier 2 — meaningful but bigger
 
@@ -482,6 +587,10 @@ The codebase is small and the boundaries are clean — this is the time to add s
 
 - **Prompt caching is set on the system prompt** (`cache_control: ephemeral`). Multi-turn conversations with the same NPC pay only cache-read cost on the persona. If you make the persona dynamic (e.g., changing per-turn based on game state), you'll lose this — keep volatile state in the user message instead.
 
+- **Designer auth is a single shared token, not user accounts.** `process.env.DESIGNER_TOKEN` is the one secret; the curator pastes it once via the frontend's `authenticateDesigner()` helper which stores it in `localStorage` and injects it as `X-Designer-Token` on outbound requests. The server's `isDesigner(req)` constant-compares the header. If you ever need per-user auth (multiple teachers, role separation), this is where to swap it — every check goes through `isDesigner()`.
+
+- **Mock mode is a server-side branch.** `server/chat.ts` short-circuits to `buildMockResponse()` (in `server/mocks.ts`) when `req.mock === true` AND the request passes the designer header check. The frontend toggle is convenience; the security is at the server. Don't add mock-trigger UI without keeping the server gate.
+
 ---
 
 ## Appendix — file map
@@ -495,25 +604,27 @@ education_ai/
 ├── level_definitions/             ← Levels live here. courtyard.json is seeded.
 │   └── *.json
 ├── server/
-│   ├── index.ts                   Express + routes
-│   ├── chat.ts                    Calls Claude with structured outputs
+│   ├── index.ts                   Express + routes (chat, levels CRUD, designer/auth)
+│   ├── chat.ts                    Calls Claude with structured outputs; branches to mocks if req.mock
 │   ├── personas.ts                ★ Archetype/disposition templates — the engine's "brain"
+│   ├── mocks.ts                   Keyword-matched canned-response builder (Mock mode)
 │   └── levels.ts                  File-backed level store
 ├── src/
 │   ├── types.ts                   ★ LevelDefinition + the level contract
 │   ├── seedLevels/courtyard.ts    Built-in level (seeds courtyard.json)
 │   ├── pages/
-│   │   ├── StartScreen.tsx        Level list
-│   │   ├── PlayScreen.tsx         Game loop
+│   │   ├── StartScreen.tsx        Level list + Designer access link
+│   │   ├── PlayScreen.tsx         Game loop + 🧪 Mock toggle (designer-only)
 │   │   └── Editor.tsx             ★ The level builder
 │   ├── components/
-│   │   ├── editor/                Map editor, NPC form, fact form, objective form
-│   │   ├── ChatPanel.tsx
+│   │   ├── editor/                Map editor, NPC form, fact form, objective form, MockResponseList
+│   │   ├── ChatPanel.tsx          Chat overlay (renders Mock-mode banner when active)
+│   │   ├── ProgressPanel.tsx      Always-visible right sidebar (objective + learned facts + secret)
 │   │   ├── NPCPortrait.tsx
 │   │   ├── GameView.tsx
 │   │   └── ...
 │   ├── engine/                    Pure game-engine functions
-│   ├── api/                       Frontend API clients
+│   ├── api/                       Frontend API clients (chat, levels, designer)
 │   └── App.tsx                    Top-level routing
 ```
 
