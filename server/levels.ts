@@ -6,12 +6,13 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { LevelDefinition } from "../src/types.js";
 import { COURTYARD_SEED } from "../src/seedLevels/courtyard.js";
+import basketballSeed from "../src/seedLevels/basketball_seed.json" with { type: "json" };
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const LEVELS_DIR = join(__dirname, "..", "level_definitions");
 
 // Levels that ship with the app. These get seeded if the JSON file is missing.
-const SEEDS: LevelDefinition[] = [COURTYARD_SEED];
+const SEEDS: LevelDefinition[] = [basketballSeed as LevelDefinition, COURTYARD_SEED];
 
 async function ensureDir(): Promise<void> {
   try {
