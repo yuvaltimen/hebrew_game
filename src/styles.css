@@ -1684,6 +1684,136 @@ body,
 }
 
 /* Scene form */
+/* Level list header actions row — Import + New scene buttons */
+.level-list-header-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* Import modal */
+.import-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow-y: auto;
+  z-index: 500;
+}
+.import-card {
+  width: min(640px, 100%);
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+  max-height: 92vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.import-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+}
+.import-header h2 {
+  margin: 0;
+  font-size: 22px;
+}
+.import-card textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  background: var(--bg-deep);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 8px 10px;
+  border-radius: 4px;
+  resize: vertical;
+  min-height: 200px;
+}
+.import-card textarea:focus {
+  outline: none;
+  border-color: var(--accent-soft);
+}
+.import-card input[type="file"] {
+  color: var(--text-dim);
+}
+.import-validation {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.import-errors {
+  background: rgba(212, 122, 74, 0.12);
+  border: 1px solid rgba(212, 122, 74, 0.4);
+  border-radius: 6px;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: #f0caa8;
+}
+.import-errors strong {
+  display: block;
+  margin-bottom: 6px;
+  color: #ff9370;
+}
+.import-errors ul {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.import-warnings {
+  background: rgba(212, 181, 74, 0.1);
+  border: 1px solid rgba(212, 181, 74, 0.35);
+  border-radius: 6px;
+  padding: 10px 14px;
+  font-size: 12px;
+  color: #e0c46a;
+}
+.import-warnings strong {
+  display: block;
+  margin-bottom: 6px;
+}
+.import-warnings ul {
+  margin: 0;
+  padding-left: 20px;
+}
+.import-ok {
+  background: rgba(127, 200, 127, 0.12);
+  border: 1px solid rgba(127, 200, 127, 0.4);
+  border-radius: 6px;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: #b8e8b8;
+}
+.import-conflict {
+  background: rgba(212, 181, 74, 0.12);
+  border: 1px solid rgba(212, 181, 74, 0.4);
+  border-radius: 6px;
+  padding: 12px 14px;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.import-conflict p {
+  margin: 0;
+}
+.import-conflict-actions {
+  display: flex;
+  gap: 8px;
+}
+.import-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
 /* Difficulty chip — sits above the title in its own centered row */
 .level-card-difficulty-row {
   display: flex;
