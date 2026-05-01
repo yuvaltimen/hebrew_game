@@ -202,43 +202,51 @@
   "concepts": [
     {
       "id": "avi_reconsidering",
-      "description": "The player has made an argument that genuinely lands with Avi and gets him to acknowledge — explicitly or in a moment of unguarded honesty — that his support for Bibi is not as airtight as he says. NOT just polite agreement, NOT a deflection-to-a-joke, NOT 'fair enough.' Avi has to actually pause and say something like 'okay, that's a fair point' or 'I admit, that one keeps me up at night.' The most likely path is the player carefully engaging Avi's security frame and pointing at Oct 7 specifically, without scoring points. Generic anti-Bibi talking points should NOT trigger this."
+      "description": "The player has made an argument that genuinely lands with Avi and gets him to acknowledge — explicitly or in a moment of unguarded honesty — that his support for Bibi is not as airtight as he says. NOT just polite agreement, NOT a deflection-to-a-joke, NOT 'fair enough.' Avi has to actually pause and say something like 'okay, that's a fair point' or 'I admit, that one keeps me up at night.' The most likely path is the player carefully engaging Avi's security frame and pointing at Oct 7 specifically, without scoring points. Generic anti-Bibi talking points should NOT trigger this.",
+      "display_he": "אבי הודה בנקודת חולשה בעמדה שלו על ביבי"
     },
     {
       "id": "miriam_reconsidering",
-      "description": "The player has presented Miriam with a substantive (numerate, specific) economic or governance argument that gets her to concede her position has weak spots. She doesn't capitulate; she'll say something like 'that's a fair concern' or 'that's something I've been thinking about, actually.' The player needs to engage on her terms — economics, stability, comparative governance — not on moral terms. Vague rhetoric should NOT trigger this. A specific data point or a sharp comparative argument that she doesn't have a ready answer to should."
+      "description": "The player has presented Miriam with a substantive (numerate, specific) economic or governance argument that gets her to concede her position has weak spots. She doesn't capitulate; she'll say something like 'that's a fair concern' or 'that's something I've been thinking about, actually.' The player needs to engage on her terms — economics, stability, comparative governance — not on moral terms. Vague rhetoric should NOT trigger this. A specific data point or a sharp comparative argument that she doesn't have a ready answer to should.",
+      "display_he": "מרים הודתה שיש פגיעות בטיעון הכלכלי שלה"
     },
     {
       "id": "yossi_reconsidering",
-      "description": "The player has made a rule-of-law argument from the OTHER direction that Yossi can't easily dismiss — for example, that the Supreme Court overreached and the reform was a flawed response to a real democratic deficit, OR that the realistic alternative coalition would damage the rule of law more than continuing the current arrangement. Yossi will not concede the point but he'll acknowledge it as serious — 'that's an argument I take seriously' or 'I haven't heard it put that way before.' Whataboutism, deflection to security, or generic pro-Bibi talking points should NOT trigger this. He responds to legal substance and to counter-arguments that engage his frame."
+      "description": "The player has made a rule-of-law argument from the OTHER direction that Yossi can't easily dismiss — for example, that the Supreme Court overreached and the reform was a flawed response to a real democratic deficit, OR that the realistic alternative coalition would damage the rule of law more than continuing the current arrangement. Yossi will not concede the point but he'll acknowledge it as serious — 'that's an argument I take seriously' or 'I haven't heard it put that way before.' Whataboutism, deflection to security, or generic pro-Bibi talking points should NOT trigger this. He responds to legal substance and to counter-arguments that engage his frame.",
+      "display_he": "יוסי הכיר בטיעון רציני נגד עמדתו"
     },
     {
       "id": "tali_reconsidering",
-      "description": "The player has either (a) shown Tali that her preferred alternatives haven't produced credible answers to security dilemmas she's been minimizing, or (b) gotten her to acknowledge that family unity / social cohesion matters more than political victories AND that she is herself part of the rift she laments. She'll respond warmly — 'okay, that's something for me to sit with' — but the bar is real engagement with one of her vulnerabilities, not surface-level appeals to unity."
+      "description": "The player has either (a) shown Tali that her preferred alternatives haven't produced credible answers to security dilemmas she's been minimizing, or (b) gotten her to acknowledge that family unity / social cohesion matters more than political victories AND that she is herself part of the rift she laments. She'll respond warmly — 'okay, that's something for me to sit with' — but the bar is real engagement with one of her vulnerabilities, not surface-level appeals to unity.",
+      "display_he": "טלי הודתה בפגיעות אמיתית בעמדתה"
     }
   ],
   "triggers": [
     {
       "id": "avi_persuaded",
       "description": "Avi acknowledged his pro-Bibi position has a real weak point.",
+      "description_he": "אבי הודה בחולשה בעמדה שלו",
       "condition": { "kind": "concept_recognized", "npc": "avi", "concept": "avi_reconsidering" },
       "on_fire": ["bookmark", "end_scene"]
     },
     {
       "id": "miriam_persuaded",
       "description": "Miriam conceded a substantive economic or governance point against Bibi.",
+      "description_he": "מרים הודתה בנקודה כלכלית",
       "condition": { "kind": "concept_recognized", "npc": "miriam", "concept": "miriam_reconsidering" },
       "on_fire": ["bookmark", "end_scene"]
     },
     {
       "id": "yossi_persuaded",
       "description": "Yossi acknowledged a serious counter-argument to his anti-Bibi rule-of-law frame.",
+      "description_he": "יוסי הכיר בטיעון נגדי רציני",
       "condition": { "kind": "concept_recognized", "npc": "yossi", "concept": "yossi_reconsidering" },
       "on_fire": ["bookmark", "end_scene"]
     },
     {
       "id": "tali_persuaded",
       "description": "Tali acknowledged a real vulnerability in her position.",
+      "description_he": "טלי הודתה בפגיעות בעמדתה",
       "condition": { "kind": "concept_recognized", "npc": "tali", "concept": "tali_reconsidering" },
       "on_fire": ["bookmark", "end_scene"]
     }

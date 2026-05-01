@@ -113,29 +113,34 @@
   "concepts": [
     {
       "id": "greeted_baker",
-      "description": "The player has greeted Yosef in Hebrew (any form — שלום, בוקר טוב, היי). This is a warm-up bookmark for beginners — fires the first time the player says hello to the baker. Mark this with mild generosity since the goal is to encourage practice."
+      "description": "The player has greeted Yosef in Hebrew (any form — שלום, בוקר טוב, היי). This is a warm-up bookmark for beginners — fires the first time the player says hello to the baker. Mark this with mild generosity since the goal is to encourage practice.",
+      "display_he": "אמרת שלום לאופה"
     },
     {
       "id": "asked_for_bread",
-      "description": "The player has asked Yosef for bread, in any form. Could be Hebrew (לחם, חלה, לחם בבקשה), broken Hebrew (לחם, please), or even English ('bread', 'I want bread'). Be generous — this is a beginner scene and the goal is to encourage the player to try."
+      "description": "The player has asked Yosef for bread, in any form. Could be Hebrew (לחם, חלה, לחם בבקשה), broken Hebrew (לחם, please), or even English ('bread', 'I want bread'). Be generous — this is a beginner scene and the goal is to encourage the player to try.",
+      "display_he": "ביקשת לחם"
     }
   ],
   "triggers": [
     {
       "id": "greeted",
       "description": "Player greeted the baker.",
+      "description_he": "אמרת שלום לאופה",
       "condition": { "kind": "concept_recognized", "npc": "yosef", "concept": "greeted_baker" },
       "on_fire": ["bookmark"]
     },
     {
       "id": "asked",
       "description": "Player asked for bread.",
+      "description_he": "ביקשת לחם",
       "condition": { "kind": "concept_recognized", "npc": "yosef", "concept": "asked_for_bread" },
       "on_fire": ["bookmark"]
     },
     {
       "id": "purchase_complete",
       "description": "Player gave the coin to the baker.",
+      "description_he": "שילמת לאופה — קנית את הלחם",
       "condition": { "kind": "object_given", "object": "shekel_coin", "to_npc": "yosef" },
       "on_fire": ["bookmark", "end_scene"]
     }

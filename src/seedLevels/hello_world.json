@@ -75,6 +75,7 @@
     {
       "id": "key_delivered",
       "description": "Player handed the key to Dudu.",
+      "description_he": "נתת לדודו את המפתח",
       "condition": { "kind": "object_given", "object": "key", "to_npc": "dudu" },
       "on_fire": ["bookmark", "end_scene"]
     }

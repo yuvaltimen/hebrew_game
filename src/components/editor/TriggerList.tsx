@@ -121,13 +121,26 @@ export function TriggerList({ triggers, entities, concepts, onChange }: Props) {
           </div>
 
           <label className="field">
-            <span className="field-label">Description (shown in export)</span>
+            <span className="field-label">Description (teacher's export)</span>
             <input
               type="text"
               value={t.description}
               onChange={(e) => update(idx, { description: e.target.value })}
               placeholder="e.g. Nurit acknowledges receiving Yael's secret"
             />
+          </label>
+          <label className="field">
+            <span className="field-label">Hebrew bookmark text (shown to student)</span>
+            <input
+              type="text"
+              dir="rtl"
+              value={t.description_he ?? ""}
+              onChange={(e) => update(idx, { description_he: e.target.value })}
+              placeholder="לדוגמה: נורית קיבלה את הסוד"
+            />
+            <p className="field-hint">
+              Short Hebrew text shown in the student's "Bookmarks" panel when this trigger fires. If empty, students see the English description.
+            </p>
           </label>
 
           <label className="field">

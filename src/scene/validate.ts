@@ -184,7 +184,7 @@ export function validateScene(scene: unknown): ValidationResult {
         errors.push("`concepts` contains a non-object item.");
         continue;
       }
-      const con = c as { id?: unknown; description?: unknown };
+      const con = c as { id?: unknown; description?: unknown; display_he?: unknown };
       if (typeof con.id !== "string" || !con.id || !VALID_ID.test(con.id)) {
         errors.push(`Concept has invalid \`id\`: ${JSON.stringify(con.id)}.`);
         continue;
@@ -195,6 +195,19 @@ export function validateScene(scene: unknown): ValidationResult {
       conceptIds.add(con.id);
       if (typeof con.description !== "string" || !con.description.trim()) {
         errors.push(`Concept ${con.id} is missing a description.`);
+      }
+      // display_he is optional but strongly recommended — without it, the
+      // student sees the English description in their progress panel.
+      if (con.display_he !== undefined && typeof con.display_he !== "string") {
+        errors.push(`Concept ${con.id}: display_he must be a string.`);
+      }
+      if (
+        typeof con.display_he !== "string" ||
+        !(con.display_he as string).trim()
+      ) {
+        warnings.push(
+          `Concept ${con.id} has no display_he. Students will see the English description in their progress panel; add a short Hebrew rendition (e.g. the actual content the player learned/conveyed).`,
+        );
       }
     }
   }
@@ -267,6 +280,18 @@ export function validateScene(scene: unknown): ValidationResult {
         errors.push(`Duplicate trigger id: \`${tt.id}\`.`);
       }
       triggerIds.add(tt.id);
+
+      if (tt.description_he !== undefined && typeof tt.description_he !== "string") {
+        errors.push(`Trigger ${tt.id}: description_he must be a string.`);
+      }
+      if (
+        typeof tt.description_he !== "string" ||
+        !(tt.description_he as string).trim()
+      ) {
+        warnings.push(
+          `Trigger ${tt.id} has no description_he. Students will see the English description in their bookmarks panel; add a short Hebrew rendition.`,
+        );
+      }
 
       if (!Array.isArray(tt.on_fire) || tt.on_fire.length === 0) {
         errors.push(`Trigger ${tt.id} must have a non-empty \`on_fire\` array.`);

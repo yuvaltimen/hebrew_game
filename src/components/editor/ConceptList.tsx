@@ -52,12 +52,28 @@ export function ConceptList({ concepts, onChange }: Props) {
               ✕
             </button>
           </div>
-          <textarea
-            rows={2}
-            value={c.description}
-            onChange={(e) => update(i, { description: e.target.value })}
-            placeholder="What the player needs to convey for this concept to fire. Shown to the model verbatim."
-          />
+          <label className="field">
+            <span className="field-label">Description (model + teacher export)</span>
+            <textarea
+              rows={2}
+              value={c.description}
+              onChange={(e) => update(i, { description: e.target.value })}
+              placeholder="What the player needs to convey/learn for this concept to fire. Shown to the model verbatim — write what counts and what doesn't."
+            />
+          </label>
+          <label className="field">
+            <span className="field-label">Hebrew display (shown to student in their progress panel)</span>
+            <input
+              type="text"
+              dir="rtl"
+              value={c.display_he ?? ""}
+              onChange={(e) => update(i, { display_he: e.target.value })}
+              placeholder="לדוגמה: תדר 142.8 מגה-הרץ, או: אמיר השתכנע שזה לא חבלה"
+            />
+            <p className="field-hint">
+              Short Hebrew rendition shown in the student's "Learned" / "Conveyed" panel. Should be the actual content (e.g. the secret, the frequency) — not a pedagogical description. If empty, students see the English description.
+            </p>
+          </label>
         </div>
       ))}
       <button type="button" className="btn-add" onClick={add}>

@@ -77,7 +77,14 @@ export interface NPCTheme {
 
 export interface Concept {
   id: string;
-  description: string; // shown to the model + to the teacher in the export
+  description: string; // shown to the MODEL (any language; English is common for nuance) + the teacher's export
+  // Hebrew rendition shown to the STUDENT when this concept appears in their
+  // progress panel ("Learned" / "Conveyed"). Should be a short, content-
+  // focused Hebrew phrase — not a pedagogical description. e.g. for a
+  // concept describing "the player conveyed the radio frequency 142.8 MHz",
+  // display_he might be "תדר 142.8 מגה-הרץ".
+  // Falls back to `description` if not set (legacy scenes).
+  display_he?: string;
 }
 
 // ---- Mock responses (designer testing, no LLM call) ----
@@ -195,7 +202,10 @@ export type TriggerEffect = "bookmark" | "end_scene";
 
 export interface Trigger {
   id: string;
-  description: string;
+  description: string; // teacher-facing, shown in the export
+  // Hebrew text shown to the STUDENT in the in-game "Bookmarks" panel when
+  // this trigger fires. Short, in-character. Falls back to `description`.
+  description_he?: string;
   condition: TriggerCondition;
   on_fire: TriggerEffect[];
 }

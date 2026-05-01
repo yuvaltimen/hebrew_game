@@ -73,9 +73,10 @@ export function ProgressPanel({ level, state }: Props) {
           <ul className="progress-list">
             {state.learned_concepts.map((id) => {
               const c = conceptsMap.get(id);
+              const text = c?.display_he ?? c?.description ?? id;
               return (
                 <li key={id} className="met">
-                  <span>★ {c?.description ?? id}</span>
+                  <span dir="rtl">★ {text}</span>
                 </li>
               );
             })}
@@ -89,9 +90,10 @@ export function ProgressPanel({ level, state }: Props) {
           <ul className="progress-list">
             {[...conveyedConcepts].map((id) => {
               const c = conceptsMap.get(id);
+              const text = c?.display_he ?? c?.description ?? id;
               return (
                 <li key={id} className="met">
-                  <span>✓ {c?.description ?? id}</span>
+                  <span dir="rtl">✓ {text}</span>
                 </li>
               );
             })}
@@ -105,9 +107,10 @@ export function ProgressPanel({ level, state }: Props) {
           <ul className="progress-list">
             {state.fired_triggers.map((id) => {
               const t = level.triggers.find((tt) => tt.id === id);
+              const text = t?.description_he ?? t?.description ?? id;
               return (
                 <li key={id} className="met">
-                  <span>★ {t?.description ?? id}</span>
+                  <span dir="rtl">★ {text}</span>
                 </li>
               );
             })}

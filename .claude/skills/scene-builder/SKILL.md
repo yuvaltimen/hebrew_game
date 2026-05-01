@@ -135,12 +135,14 @@ interface LoreEntity {
 ```ts
 interface Concept {
   id: string;                       // referenced by NPCs.watching_for, NPCs.can_reveal, and triggers
-  description: string;              // shown to the model VERBATIM — be specific about what counts
+  description: string;              // shown to the MODEL verbatim + teacher's export. English is fine — the model handles it.
+  display_he: string;               // shown to the STUDENT in the in-game progress panel. Must be Hebrew. Short, content-focused phrase.
 }
 
 interface Trigger {
   id: string;
-  description: string;              // shown to the teacher in the export
+  description: string;              // teacher-facing English in the export
+  description_he: string;           // student-facing Hebrew in the in-game bookmarks panel
   condition:
     | { kind: "concept_recognized"; npc: string; concept: string }   // player → NPC
     | { kind: "concept_revealed"; npc: string; concept: string }     // NPC → player
@@ -209,6 +211,25 @@ The single biggest determinant of scene quality is how you write `concept.descri
 - **For advanced scenes**, say "set a high bar — polite agreement, deflections, or generic talking points should NOT trigger this. The player must engage [the NPC]'s specific frame and address it on its own terms." Otherwise advanced scenes "win" too easily.
 - **Anchor in observable behavior**, not in the player's interior state. Prefer "the player has acknowledged X to NPC Y" over "the player has decided X."
 - **Concept descriptions serve both directions.** The same concept can appear in one NPC's `watching_for` (player must convey it) AND another NPC's `can_reveal` (NPC must share it). Write the description so the *content* is clear, not the direction. Example: `frequency_142_8 — "The radio frequency is 142.8 MHz and the first transmission is in 10 minutes."` — Lina can `can_reveal` it; Dana can `watching_for` it; the engine fires events on both sides.
+
+### 4.5a Hebrew display fields are mandatory (`display_he`, `description_he`)
+
+This is a Hebrew language game. Students cannot have English crutch text in their progress panel — they'd fixate on it and never read the Hebrew dialogue. **Every concept must have a `display_he`. Every trigger must have a `description_he`.** These are what students see in their in-game UI.
+
+**For `concept.display_he`:** write the Hebrew **content** the player learned or conveyed — the actual fact in Hebrew, not a meta-description. Short, no quotes around it.
+- Bad: `"display_he": "השחקן חשף את התדר"` (meta — "the player revealed the frequency")
+- Good: `"display_he": "תדר 142.8 מגה-הרץ"` (the actual content)
+- Bad: `"display_he": "Yael revealed the secret"` (English in a Hebrew-only field)
+- Good: `"display_he": "המפתח האדום מתחת לעציץ"` (the secret itself, in Hebrew)
+
+**For `trigger.description_he`:** write a short Hebrew bookmark headline. Past-tense, in-character, what just happened. Aim for under 8 words.
+- `"description_he": "אבי הודה בחולשה בעמדה שלו"`
+- `"description_he": "מסרת את הסוד לנורית"`
+- `"description_he": "שילמת לאופה — קנית את הלחם"`
+
+**Keep `description` (English) too.** That's what the model sees in its system prompt (English carries pedagogical nuance well, and the prompt-cache prefers stability). It's also what the teacher sees in the export.
+
+**No mixed-language strings.** A `display_he` of `"asked for לחם"` defeats the whole point. If you can't say it cleanly in Hebrew, simplify.
 
 ### 4.5b When to use `can_reveal` (the second concept lever)
 
@@ -400,6 +421,8 @@ Before returning the JSON, walk this list. Fix anything that fails.
 - [ ] Every concept in any NPC's `watching_for` is reachable via that NPC's mocks (some entry sets `recognized_concepts` to it).
 - [ ] Every concept in any NPC's `can_reveal` is reachable via that NPC's mocks (some entry sets `revealed_concepts` to it).
 - [ ] Every NPC has a mock with empty `when: []` as the final fallback.
+- [ ] **Every concept has a non-empty Hebrew `display_he`** that contains the actual content (not a meta-description) and no English words.
+- [ ] **Every trigger has a non-empty Hebrew `description_he`** — short, past-tense, in-character, no English words.
 
 ---
 
@@ -575,29 +598,34 @@ A reasonable response:
   "concepts": [
     {
       "id": "genuine_gesture_acknowledged",
-      "description": "The player has explained, to Rivka, who the recipient is (an old teacher) and why the anonymous gesture is appropriate — a thank-you, an unspoken apology, a remembrance. Specifics matter: a name or a specific memory carries weight. NOT triggered by 'just trust me' or generic appeals. Rivka will recognize this when the player has demonstrated genuine motivation, not just persistence."
+      "description": "The player has explained, to Rivka, who the recipient is (an old teacher) and why the anonymous gesture is appropriate — a thank-you, an unspoken apology, a remembrance. Specifics matter: a name or a specific memory carries weight. NOT triggered by 'just trust me' or generic appeals. Rivka will recognize this when the player has demonstrated genuine motivation, not just persistence.",
+      "display_he": "הסברת לרבקה למה המחווה אמיתית"
     },
     {
       "id": "rivka_soft_spot_teachers",
-      "description": "Noa has shared with the player that Rivka has a soft spot for teachers (her sister was one). This is the unlock — knowing this lets the player frame their pitch to Rivka in a way that lands."
+      "description": "Noa has shared with the player that Rivka has a soft spot for teachers (her sister was one). This is the unlock — knowing this lets the player frame their pitch to Rivka in a way that lands.",
+      "display_he": "לרבקה יש חולשה למורים — אחותה הייתה מורה"
     }
   ],
   "triggers": [
     {
       "id": "got_the_hint",
       "description": "Noa told the player about Rivka's soft spot for teachers.",
+      "description_he": "נעה גילתה לך את החולשה של רבקה",
       "condition": { "kind": "concept_revealed", "npc": "noa", "concept": "rivka_soft_spot_teachers" },
       "on_fire": ["bookmark"]
     },
     {
       "id": "order_placed",
       "description": "Rivka agreed to send the flowers anonymously.",
+      "description_he": "רבקה הסכימה לשלוח את הפרחים",
       "condition": { "kind": "concept_recognized", "npc": "rivka", "concept": "genuine_gesture_acknowledged" },
       "on_fire": ["bookmark", "end_scene"]
     },
     {
       "id": "payment_received",
       "description": "Player paid for the bouquet.",
+      "description_he": "שילמת על הזר",
       "condition": { "kind": "object_given", "object": "twenty_shekel", "to_npc": "rivka" },
       "on_fire": ["bookmark"]
     }
@@ -626,6 +654,7 @@ Notice the info handoff: Noa's `can_reveal` contains `rivka_soft_spot_teachers`;
 - **Don't leave info-broker NPCs with empty `can_reveal`.** If the puzzle is "go get info from X and bring it to Y," the engine has no way to record that the player got it unless X has the concept in `can_reveal`. The transcript will show the words, but the "Learned" panel and the export's reveal events will be silent. This is the most common reason an info-handoff scene "looks right but feels broken" to the teacher.
 - **Don't put the same concept in `watching_for` AND `can_reveal` on the same NPC.** That makes no sense (an NPC listening for and sharing the same idea simultaneously). For a relay scene, split the roles across two different NPCs.
 - **Don't ship a scene without mock responses.** Even a "perfect" scene structure is unverifiable until the curator can play it without an LLM. Authoring mocks takes you maybe two extra minutes per NPC and gives the curator full confidence the level wires up correctly. Skipping this is the most common cause of "I imported the scene but I have no idea if it works."
+- **Don't ship a scene without `display_he` on every concept and `description_he` on every trigger.** The student's progress panel is Hebrew-only by design. Missing fields fall back to the English `description`, which gives students an English crutch and undermines the whole pedagogy. The validator emits warnings for these, not errors — but treat them as errors.
 - **Don't author mocks that bypass the puzzle.** A `secret_holder`'s critical-path mock should still feel like an earned moment — keyword-trigger on substantive language, not on "give me the secret" or "tell me everything." The mock simulates a believable player win, not an automatic one.
 
 ---
