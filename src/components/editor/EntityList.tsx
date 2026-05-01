@@ -399,15 +399,38 @@ function NPCFields({
             } as Partial<Entity>)
           }
           placeholder="e.g. yaels_secret"
-          list={`concepts-list-${npc.id}`}
+          list={`watch-list-${npc.id}`}
         />
-        <datalist id={`concepts-list-${npc.id}`}>
+        <datalist id={`watch-list-${npc.id}`}>
           {concepts.map((c) => (
             <option key={c.id} value={c.id} />
           ))}
         </datalist>
         <p className="field-hint">
-          Concepts this NPC listens for. The model can only return concept ids on this list.
+          Concepts this NPC listens for in the player's messages. The model can only mark recognized_concepts from this list.
+        </p>
+      </label>
+
+      <label className="field">
+        <span className="field-label">Can reveal (concept ids — space-separated)</span>
+        <input
+          type="text"
+          value={(npc.can_reveal ?? []).join(" ")}
+          onChange={(e) =>
+            onUpdate({
+              can_reveal: e.target.value.split(/\s+/).filter(Boolean),
+            } as Partial<Entity>)
+          }
+          placeholder="e.g. frequency_142_8"
+          list={`reveal-list-${npc.id}`}
+        />
+        <datalist id={`reveal-list-${npc.id}`}>
+          {concepts.map((c) => (
+            <option key={c.id} value={c.id} />
+          ))}
+        </datalist>
+        <p className="field-hint">
+          Concepts this NPC may share with the player in their replies. When the model marks one as revealed, it appears in the player's "Learned" panel and the export.
         </p>
       </label>
 

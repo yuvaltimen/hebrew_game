@@ -91,6 +91,7 @@ export interface MockResponse {
   mood?: Mood;
   trust_delta?: number;
   recognized_concepts?: string[]; // concept ids this canned reply "recognizes"
+  revealed_concepts?: string[]; // concept ids this canned reply "reveals" to the player
 }
 
 // ---- Entities ----
@@ -130,6 +131,11 @@ export interface NPCEntity extends EntityBase {
   // Concept ids this NPC is "listening for" — recognized_concepts in the
   // structured response is enum-constrained to this list.
   watching_for: string[];
+  // Concept ids this NPC may reveal to the player. The structured response's
+  // revealed_concepts is enum-constrained to this list. Reveal a concept
+  // when the NPC's reply genuinely conveys the content described by it.
+  // Optional for backward compatibility; defaults to empty.
+  can_reveal?: string[];
   mock_responses?: MockResponse[];
 }
 
@@ -180,6 +186,7 @@ export type Entity =
 
 export type TriggerCondition =
   | { kind: "concept_recognized"; npc: string; concept: string }
+  | { kind: "concept_revealed"; npc: string; concept: string }
   | { kind: "object_picked_up"; object: string }
   | { kind: "object_given"; object: string; to_npc: string }
   | { kind: "npc_met"; npc: string };
@@ -241,6 +248,7 @@ export interface ChatMessage {
   translation?: string;
   mood?: Mood;
   recognized_concepts?: string[];
+  revealed_concepts?: string[];
   trust_after?: number;
 }
 
@@ -248,6 +256,7 @@ export interface NPCRuntimeState {
   trust: number;
   mood: Mood;
   recognized: string[]; // concept ids this NPC has recognized so far
+  revealed: string[]; // concept ids this NPC has revealed so far
 }
 
 export interface SessionEvent {
@@ -259,6 +268,7 @@ export interface SessionEvent {
     | "player_message"
     | "npc_reply"
     | "player_action"
+    | "concept_revealed"
     | "trigger_fired"
     | "object_picked_up"
     | "object_given"
@@ -277,6 +287,10 @@ export interface SceneRuntimeState {
   npcs: Record<string, NPCRuntimeState>;
   chats: Record<string, ChatMessage[]>;
   npcs_met: string[]; // ids of NPCs the player has spoken with at least once
+  // Deduplicated concept ids the player has learned across all NPCs. Each
+  // entry was revealed by some NPC and is shown in the "Learned" section
+  // of the progress panel + the export.
+  learned_concepts: string[];
   fired_triggers: string[];
   events: SessionEvent[];
   status: "playing" | "ended";
@@ -313,6 +327,9 @@ export interface NPCActionResponse {
   mood: Mood;
   trust_delta: number;
   recognized_concepts: string[];
+  // Concept ids this NPC's reply conveyed to the player THIS turn. Subset of
+  // the NPC's `can_reveal`. Empty if the reply didn't share anything new.
+  revealed_concepts: string[];
 }
 
 // ---- Editor-facing constants ----

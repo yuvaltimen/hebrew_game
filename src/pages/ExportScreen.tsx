@@ -52,6 +52,14 @@ export function ExportScreen({ scene, state, onPlayAgain, onExit }: Props) {
             }
           />
           <Row
+            label="Concepts learned"
+            value={
+              session.learned_concepts.length === 0
+                ? "none"
+                : `${session.learned_concepts.length} (${session.learned_concepts.join(", ")})`
+            }
+          />
+          <Row
             label="Vocabulary used"
             value={`${session.vocabulary_used.length} unique tokens`}
           />

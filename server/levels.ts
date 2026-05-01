@@ -161,6 +161,11 @@ function validate(scene: SceneDefinition): void {
           throw new Error(`NPC ${npc.id} watches unknown concept ${cid}`);
         }
       }
+      for (const cid of npc.can_reveal ?? []) {
+        if (!conceptIds.has(cid)) {
+          throw new Error(`NPC ${npc.id} can_reveal unknown concept ${cid}`);
+        }
+      }
       for (const oid of npc.knows_about) {
         if (!ids.has(oid)) {
           throw new Error(`NPC ${npc.id} knows_about unknown entity ${oid}`);
@@ -172,7 +177,10 @@ function validate(scene: SceneDefinition): void {
   for (const t of scene.triggers) {
     if (!t.id || !isValidId(t.id)) throw new Error(`trigger has invalid id: ${t.id}`);
     if (!t.condition) throw new Error(`trigger ${t.id} missing condition`);
-    if (t.condition.kind === "concept_recognized") {
+    if (
+      t.condition.kind === "concept_recognized" ||
+      t.condition.kind === "concept_revealed"
+    ) {
       if (!npcIds.has(t.condition.npc)) {
         throw new Error(`trigger ${t.id} references unknown npc ${t.condition.npc}`);
       }

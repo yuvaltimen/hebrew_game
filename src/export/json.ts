@@ -10,6 +10,7 @@ export interface SessionExport {
     duration_seconds: number;
     used_mock_mode: boolean;
     npcs_met: string[];
+    learned_concepts: string[];
     triggers_fired: string[];
     objectives_completed: string[];
     vocabulary_used: string[];
@@ -38,6 +39,7 @@ export function buildExport(
       duration_seconds: Math.round(duration),
       used_mock_mode: state.used_mock_mode,
       npcs_met: state.npcs_met,
+      learned_concepts: state.learned_concepts,
       triggers_fired: state.fired_triggers,
       objectives_completed: state.fired_triggers, // simple alias for now
       vocabulary_used: extractVocab(state),

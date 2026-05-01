@@ -82,6 +82,9 @@ export async function handleChat(req: ChatRequest): Promise<NPCActionResponse> {
     recognized_concepts: Array.isArray(parsed.recognized_concepts)
       ? parsed.recognized_concepts.filter((c: unknown) => typeof c === "string")
       : [],
+    revealed_concepts: Array.isArray(parsed.revealed_concepts)
+      ? parsed.revealed_concepts.filter((c: unknown) => typeof c === "string")
+      : [],
   };
 }
 
@@ -106,6 +109,7 @@ function buildMessages(
               mood: msg.mood ?? "neutral",
               trust_delta: 0,
               recognized_concepts: msg.recognized_concepts ?? [],
+              revealed_concepts: msg.revealed_concepts ?? [],
             })
           : msg.text,
     });
@@ -134,6 +138,11 @@ function buildVolatileState(
   if (req.npcState.recognized.length > 0) {
     lines.push(
       `Concepts you've already recognized this conversation: ${req.npcState.recognized.join(", ")}`,
+    );
+  }
+  if (req.npcState.revealed.length > 0) {
+    lines.push(
+      `Concepts you've already revealed to the player this conversation: ${req.npcState.revealed.join(", ")}. Don't repeat these unless asked.`,
     );
   }
   if (req.npcs_met.length > 0) {
@@ -177,6 +186,7 @@ function describeVisibleObjects(
 
 function buildSchema(npc: NPCEntity) {
   const watching = npc.watching_for;
+  const canReveal = npc.can_reveal ?? [];
 
   return {
     type: "object",
@@ -207,6 +217,15 @@ function buildSchema(npc: NPCEntity) {
         description:
           "Concept ids the player communicated to you this turn. Empty array if none.",
       },
+      revealed_concepts: {
+        type: "array",
+        items:
+          canReveal.length > 0
+            ? { type: "string", enum: canReveal }
+            : { type: "string" },
+        description:
+          "Concept ids YOUR REPLY conveyed to the player this turn. Only list a concept if your reply_he genuinely contains the content described by it. Empty array if your reply didn't reveal anything from your `can_reveal` list.",
+      },
     },
     required: [
       "reply_he",
@@ -214,6 +233,7 @@ function buildSchema(npc: NPCEntity) {
       "mood",
       "trust_delta",
       "recognized_concepts",
+      "revealed_concepts",
     ],
     additionalProperties: false,
   };

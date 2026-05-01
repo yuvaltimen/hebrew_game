@@ -67,6 +67,22 @@ export function ProgressPanel({ level, state }: Props) {
         </section>
       )}
 
+      {state.learned_concepts.length > 0 && (
+        <section className="progress-section">
+          <span className="progress-eyebrow">Learned</span>
+          <ul className="progress-list">
+            {state.learned_concepts.map((id) => {
+              const c = conceptsMap.get(id);
+              return (
+                <li key={id} className="met">
+                  <span>★ {c?.description ?? id}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       {conveyedConcepts.size > 0 && (
         <section className="progress-section">
           <span className="progress-eyebrow">Conveyed</span>

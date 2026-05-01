@@ -25,7 +25,13 @@ const VALID_DISPOSITIONS = ["warm", "reserved", "suspicious", "jovial"];
 const VALID_MOODS = ["neutral", "happy", "suspicious", "annoyed", "surprised", "thinking"];
 const VALID_DIFFICULTIES = ["beginner", "intermediate", "advanced"];
 const VALID_ENTITY_KINDS = ["npc", "object", "location", "relationship", "event", "lore"];
-const VALID_CONDITION_KINDS = ["concept_recognized", "object_picked_up", "object_given", "npc_met"];
+const VALID_CONDITION_KINDS = [
+  "concept_recognized",
+  "concept_revealed",
+  "object_picked_up",
+  "object_given",
+  "npc_met",
+];
 const VALID_TRIGGER_EFFECTS = ["bookmark", "end_scene"];
 
 export interface ValidationResult {
@@ -204,6 +210,17 @@ export function validateScene(scene: unknown): ValidationResult {
         }
       }
     }
+    if (npc.can_reveal !== undefined) {
+      if (!Array.isArray(npc.can_reveal)) {
+        errors.push(`NPC ${npc.id} \`can_reveal\` must be an array.`);
+      } else {
+        for (const cid of npc.can_reveal) {
+          if (!conceptIds.has(cid)) {
+            errors.push(`NPC ${npc.id} can_reveal unknown concept: \`${cid}\`.`);
+          }
+        }
+      }
+    }
     if (Array.isArray(npc.knows_about)) {
       for (const eid of npc.knows_about) {
         if (!entityIds.has(eid)) {
@@ -290,6 +307,24 @@ export function validateScene(scene: unknown): ValidationResult {
             if (!watching.includes(cond.concept)) {
               errors.push(
                 `Trigger ${tt.id} watches concept \`${cond.concept}\` on NPC \`${cond.npc}\`, but ${cond.npc}.watching_for does not include it. The trigger will never fire — add \`${cond.concept}\` to ${cond.npc}.watching_for.`,
+              );
+            }
+          }
+          break;
+        }
+        case "concept_revealed": {
+          if (!npcIds.has(cond.npc)) {
+            errors.push(`Trigger ${tt.id} references unknown NPC: \`${cond.npc}\`.`);
+          }
+          if (!conceptIds.has(cond.concept)) {
+            errors.push(`Trigger ${tt.id} references unknown concept: \`${cond.concept}\`.`);
+          }
+          const npc = (s.entities as Entity[]).find((x) => x.id === cond.npc);
+          if (npc && npc.kind === "npc") {
+            const canReveal = (npc as NPCEntity).can_reveal ?? [];
+            if (!canReveal.includes(cond.concept)) {
+              errors.push(
+                `Trigger ${tt.id} fires when NPC \`${cond.npc}\` reveals \`${cond.concept}\`, but ${cond.npc}.can_reveal does not include it. The trigger will never fire — add \`${cond.concept}\` to ${cond.npc}.can_reveal.`,
               );
             }
           }

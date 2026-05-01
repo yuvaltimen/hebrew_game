@@ -16,7 +16,8 @@ interface Props {
 }
 
 const KIND_LABELS: Record<TriggerCondition["kind"], string> = {
-  concept_recognized: "An NPC recognizes a concept",
+  concept_recognized: "An NPC recognizes a concept (player → NPC)",
+  concept_revealed: "An NPC reveals a concept (NPC → player)",
   object_picked_up: "Player picks up an object",
   object_given: "Player gives an object to an NPC",
   npc_met: "Player meets an NPC for the first time",
@@ -58,6 +59,7 @@ export function TriggerList({ triggers, entities, concepts, onChange }: Props) {
     let cond: TriggerCondition;
     switch (kind) {
       case "concept_recognized":
+      case "concept_revealed":
         cond = {
           kind,
           npc: npcs[0]?.id ?? "",
@@ -142,7 +144,8 @@ export function TriggerList({ triggers, entities, concepts, onChange }: Props) {
             </select>
           </label>
 
-          {t.condition.kind === "concept_recognized" && (
+          {(t.condition.kind === "concept_recognized" ||
+            t.condition.kind === "concept_revealed") && (
             <div className="scene-form-row">
               <label className="field">
                 <span className="field-label">NPC</span>

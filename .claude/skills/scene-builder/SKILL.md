@@ -16,10 +16,13 @@ This skill is self-contained. You don't need to read any project files to use it
 1. **Read the curator's description.** It may be one sentence or several paragraphs.
 2. **Ask at most 2 clarifying questions.** Only ask if a question is high-leverage — i.e., the answer materially changes the scene shape (e.g., difficulty target, win condition). Do not ask trivia. If you can guess sensibly, guess.
 3. **Draft the scene** by walking the schema in §3, filling each field with either curator-supplied content or pedagogically-sound defaults from §4.
-4. **Validate** against the checklist in §6.
-5. **Return the JSON** — pretty-printed, no commentary, ready to paste into the editor's "Upload JSON" or directly into the database.
+4. **Author mock responses for every NPC** following §5b. This is non-negotiable — the curator must be able to test scene flow without burning LLM tokens.
+5. **Validate** against the checklist in §6.
+6. **Return the JSON** — pretty-printed, no commentary, ready to paste into the editor's "Upload JSON" or directly into the database.
 
 If the curator says "go ahead and decide," skip step 2 and proceed.
+
+**A scene without mock responses is incomplete.** Even if the curator didn't ask for them, include them — they're how the curator validates the level shape before any student touches it.
 
 ---
 
@@ -27,7 +30,7 @@ If the curator says "go ahead and decide," skip step 2 and proceed.
 
 A scene is a small physical space (a tile grid) populated by **entities**. Entities are typed: `npc`, `object`, `location`, `relationship`, `event`, or `lore`. Each has open-ended `attributes` — curator-authored prose the model uses as character/world context. Attributes whose key starts with `_` are private to the owning entity (only visible in that entity's own system prompt). Public attributes are visible to other entities that "know about" the owner.
 
-The student walks around with WASD, presses SPACE near an NPC to talk in Hebrew, and presses E to pick up objects. NPCs reply in Hebrew via a structured response that includes `recognized_concepts: string[]` — a curator-defined list of intents like "asked for bread" or "conveyed Yael's secret." When the right concept is recognized by the right NPC, a **trigger** fires — either as a "bookmark" the teacher sees in the export, or as an `end_scene` event. The player's session is exported as JSON + Markdown for the teacher to grade. The app does not grade — the teacher does.
+The student walks around with WASD, presses SPACE near an NPC to talk in Hebrew, and presses E to pick up objects. NPCs reply in Hebrew via a structured response that includes two symmetric concept fields: **`recognized_concepts`** for what the player conveyed *to* the NPC (intents the NPC `watching_for`), and **`revealed_concepts`** for what the NPC's reply conveyed *to the player* (drawn from the NPC's `can_reveal` list). When the right concept fires on the right NPC, a **trigger** fires — either as a "bookmark" the teacher sees in the export, or as an `end_scene` event. Concepts the player learned (revealed by any NPC) appear in the player's "Learned" panel mid-game and as a dedicated section in the export. The app does not grade — the teacher does.
 
 ---
 
@@ -78,7 +81,8 @@ interface NPCEntity {
   initial_mood: "neutral" | "happy" | "suspicious" | "annoyed" | "surprised" | "thinking";
   initial_trust: number;            // 0–5
   knows_about: string[];            // entity ids whose public attrs get injected into this NPC's prompt; empty = "everyone except itself"
-  watching_for: string[];           // concept ids this NPC's structured response is constrained to
+  watching_for: string[];           // concept ids this NPC listens for in player input (player → NPC)
+  can_reveal?: string[];            // concept ids this NPC may share in their replies (NPC → player). Optional; default empty.
   attributes: Record<string, string | string[]>;
   mock_responses?: MockResponse[];  // optional canned replies for designer/testing
 }
@@ -130,7 +134,7 @@ interface LoreEntity {
 
 ```ts
 interface Concept {
-  id: string;                       // referenced by NPCs.watching_for and triggers
+  id: string;                       // referenced by NPCs.watching_for, NPCs.can_reveal, and triggers
   description: string;              // shown to the model VERBATIM — be specific about what counts
 }
 
@@ -138,7 +142,8 @@ interface Trigger {
   id: string;
   description: string;              // shown to the teacher in the export
   condition:
-    | { kind: "concept_recognized"; npc: string; concept: string }
+    | { kind: "concept_recognized"; npc: string; concept: string }   // player → NPC
+    | { kind: "concept_revealed"; npc: string; concept: string }     // NPC → player
     | { kind: "object_picked_up"; object: string }
     | { kind: "object_given"; object: string; to_npc: string }
     | { kind: "npc_met"; npc: string };
@@ -156,6 +161,7 @@ interface MockResponse {
   mood?: Mood;
   trust_delta?: number;             // -3..+3
   recognized_concepts?: string[];   // concept ids this canned reply pretends the player conveyed
+  revealed_concepts?: string[];     // concept ids this canned reply pretends to share with the player
 }
 ```
 
@@ -202,6 +208,28 @@ The single biggest determinant of scene quality is how you write `concept.descri
 - **For beginner scenes**, say "be generous — this is a beginner scene and the goal is to encourage the player to try" so the model accepts approximate Hebrew.
 - **For advanced scenes**, say "set a high bar — polite agreement, deflections, or generic talking points should NOT trigger this. The player must engage [the NPC]'s specific frame and address it on its own terms." Otherwise advanced scenes "win" too easily.
 - **Anchor in observable behavior**, not in the player's interior state. Prefer "the player has acknowledged X to NPC Y" over "the player has decided X."
+- **Concept descriptions serve both directions.** The same concept can appear in one NPC's `watching_for` (player must convey it) AND another NPC's `can_reveal` (NPC must share it). Write the description so the *content* is clear, not the direction. Example: `frequency_142_8 — "The radio frequency is 142.8 MHz and the first transmission is in 10 minutes."` — Lina can `can_reveal` it; Dana can `watching_for` it; the engine fires events on both sides.
+
+### 4.5b When to use `can_reveal` (the second concept lever)
+
+Use `can_reveal` whenever an NPC has **specific information** the player should be observably *learning*. Examples that warrant a revealable concept:
+
+- A piece of data: a frequency, an address, a name, a time, a price.
+- A piece of plot context: "the recipe was taken ten years ago," "the uncle still keeps the ring."
+- An NPC's own admission: "I admit I lied about the meeting," "actually it's me who took it."
+
+When the NPC's reply genuinely contains the content, the model marks `revealed_concepts: ["the_concept_id"]`. The engine then:
+1. Adds it to the player's "Learned" panel (so the player knows they got it).
+2. Records a `concept_revealed` event in the transcript.
+3. Fires any `concept_revealed` trigger watching that pair.
+
+**When NOT to use `can_reveal`:** if the NPC's reply is just emotional reaction, redirection, or banter — there's nothing observable for the player to "have." Don't add a concept just because someone speaks. A concept should correspond to a fact the player could repeat to another character.
+
+**The information-broker pattern.** If your scene has a chain like "Helper knows X → Player asks Helper → Player tells Recipient X," set up:
+- One concept `learned_X` with content describing X.
+- Helper has it in `can_reveal`.
+- Recipient has it in `watching_for` (and a description like "the player has conveyed X to me").
+- Two triggers: a `concept_revealed` bookmark on Helper firing the moment they share, and a `concept_recognized` end_scene on Recipient firing when the player relays it. The teacher sees both events in the export — the moment the info was acquired AND the moment it was used.
 
 ### 4.6 The triangle of context: lore + event + relationship
 
@@ -285,7 +313,13 @@ Do not generate `vocabulary_used` win conditions, "use 5 past-tense verbs" trigg
 
 **Use when:** the curator describes a story where someone has information or an item meant for another character.
 
-**Shape:** Triangle (holder, recipient, helper). 2 concepts (e.g., "learned_X_from_holder" as a bookmark; "delivered_X_to_recipient" as the end_scene win). Trust gate on the holder so the player has to engage the helper first.
+**Shape:** Triangle (holder, recipient, helper). 1 shared concept (e.g., `the_secret`) appearing in **both** the holder's `can_reveal` AND the recipient's `watching_for`. Two triggers: a `concept_revealed` bookmark on the holder (fires when the player gets the info) and a `concept_recognized` end_scene on the recipient (fires when the player delivers it). Trust gate on the holder so the player has to engage the helper first. The teacher can see in the export both the moment the player learned the info and the moment they relayed it correctly.
+
+### 5.3b Information-broker (intermediate–advanced)
+
+**Use when:** the scene's whole loop is "go ask Helper X for the answer, then bring the answer to Recipient Y." Like the desert-radio scenario: the engineer knows the frequency, the comms officer needs to hear it.
+
+**Shape:** Helper NPC has the info in `can_reveal`. Recipient NPC has the info in `watching_for`. The Helper is `helper`/`warm` and shares freely once asked. The Recipient is `secret_recipient`/`reserved` and only acknowledges when the player conveys the actual content (not just "I talked to the helper"). Define an obstructionist NPC alongside (e.g., a suspicious supervisor) to add narrative friction without blocking the path.
 
 ### 5.4 Persuasion / debate (advanced)
 
@@ -298,6 +332,43 @@ Do not generate `vocabulary_used` win conditions, "use 5 past-tense verbs" trigg
 **Use when:** the curator wants the player to navigate a social situation without a clean win condition — a wedding, a job interview, a family dinner without a specific argument.
 
 **Shape:** Multiple NPCs, multiple bookmark triggers, optional end_scene via player-driven exit. Use this sparingly — students prefer a clear goal. Pair with explicit success_criteria so the teacher knows what to look for.
+
+---
+
+## 5b. Mock responses — always include
+
+**Every NPC ships with mock responses by default.** The curator toggles "Mock mode" in the play screen to run the scene without an LLM, using these canned replies. This lets them verify the level shape — does the trigger fire? does the bookmark appear? does the win condition work? — without spending tokens or waiting on model latency.
+
+The matcher is dumb on purpose: it walks `mock_responses[]` in order and returns the first whose `when` keywords appear (case-insensitive substring) in the player's message. Empty `when` is a catch-all (put it last).
+
+### What every NPC needs
+
+For each NPC, author **at least four entries**:
+
+1. **The critical-path entry.** If the NPC has anything in `watching_for`, write a mock that triggers on the keywords a player would naturally use (Hebrew + English) and sets `recognized_concepts` to the watched concept. If the NPC has anything in `can_reveal`, write a mock that triggers on the question keywords (Hebrew + English) and sets `revealed_concepts` to the revealed concept. If both, do both — separately or in one entry.
+2. **A help / what's-going-on entry.** Triggers on "help", "מה קורה", "what", "מה". Returns a brief in-character orientation. Doesn't change concept state.
+3. **A greeting entry.** Triggers on "hi", "hello", "shalom", "שלום", "היי". Returns a curt or warm greeting in character. No concept state.
+4. **A catch-all entry** with empty `when`. Returns a brief in-character "ask me about X" deflection. Slightly negative `trust_delta` for guarded archetypes (suspicious, secret_holder), zero for warm/helper.
+
+For NPCs whose `can_reveal` or `watching_for` lists have multiple concepts, write one critical-path entry per concept.
+
+### Critical-path mock conventions
+
+- **Recognized concept mocks** (player → NPC): `mood` should reflect the moment the NPC accepts the player's argument — `surprised` for a sudden concession, `happy` for warm acknowledgment, `thinking` for a reluctant nod. `trust_delta` should be `+2` (this is the breakthrough moment).
+- **Revealed concept mocks** (NPC → player): `mood` is usually `thinking` or `neutral` — the NPC is sharing info, not having an emotional moment. `trust_delta` is `+1` (small reward for asking the right question). The `reply_he` MUST literally contain the content described by the concept (e.g., the actual frequency, the actual name) — not just acknowledge that they have info.
+- **Hebrew register matches the NPC's disposition.** Suspicious NPCs use clipped Hebrew. Warm NPCs use friendly slang. Reserved NPCs use measured short sentences.
+
+### Coverage checklist (per NPC)
+
+- [ ] Every concept the NPC `watching_for` is reachable via at least one mock that sets `recognized_concepts` to it.
+- [ ] Every concept the NPC has in `can_reveal` is reachable via at least one mock that sets `revealed_concepts` to it.
+- [ ] At least one greeting mock.
+- [ ] One catch-all mock at the end.
+- [ ] Trigger keywords include both Hebrew and English variants of the most likely terms.
+
+### When mock responses can be lighter
+
+If an NPC is a `bystander` with no `watching_for` and no `can_reveal`, they don't need critical-path mocks — just a greeting + a catch-all + maybe one general mock. Bystanders are atmospheric; they don't gate anything.
 
 ---
 
@@ -314,14 +385,21 @@ Before returning the JSON, walk this list. Fix anything that fails.
 - [ ] Every entity has an `attributes` object (may be empty `{}`, must not be undefined).
 - [ ] All NPC `position` values are inside the map and not on wall/water tiles.
 - [ ] All NPC `watching_for` ids exist in `concepts`.
+- [ ] All NPC `can_reveal` ids (if present) exist in `concepts`.
 - [ ] All NPC `knows_about` ids exist in `entities`.
 - [ ] All `RelationshipEntity` attributes include `npc_a` and `npc_b` referring to actual NPC ids.
 - [ ] All trigger `condition` references (npc, concept, object, to_npc) exist in the scene.
 - [ ] At least one trigger has `"end_scene"` in `on_fire` — otherwise the scene has no win.
 - [ ] `success_criteria` has 3–5 entries; each is observable from a transcript.
-- [ ] Concepts referenced by triggers must also appear in the relevant NPC's `watching_for`. (Otherwise the model is never asked to recognize them.)
+- [ ] Concepts referenced by `concept_recognized` triggers must also appear in the relevant NPC's `watching_for`. (Otherwise the model is never asked to recognize them.)
+- [ ] Concepts referenced by `concept_revealed` triggers must also appear in the relevant NPC's `can_reveal`. (Otherwise the trigger will never fire — the schema enum constrains the model.)
+- [ ] Any "info handoff" path is wired symmetrically: the source NPC has the concept in `can_reveal`; the destination NPC has the same concept in `watching_for`.
 - [ ] No two NPCs share a `theme.primary`.
 - [ ] No attribute value exceeds ~500 characters. Long attributes degrade prompt quality; split them into multiple keys instead.
+- [ ] **Every NPC has `mock_responses` with at least four entries** (critical-path / help / greeting / catch-all). Bystanders may have three.
+- [ ] Every concept in any NPC's `watching_for` is reachable via that NPC's mocks (some entry sets `recognized_concepts` to it).
+- [ ] Every concept in any NPC's `can_reveal` is reachable via that NPC's mocks (some entry sets `revealed_concepts` to it).
+- [ ] Every NPC has a mock with empty `when: []` as the final fallback.
 
 ---
 
@@ -333,7 +411,7 @@ If you're asking a clarifying question, ask it concisely (under 30 words) and wa
 
 ---
 
-## 8. A worked mini-example (intermediate, Triangle pattern)
+## 8. A worked mini-example (intermediate, Triangle + info-handoff pattern)
 
 > **Curator:** "A small flower shop. Someone wants to send flowers anonymously to their old teacher. The shop owner needs to be persuaded that the gesture is genuine."
 
@@ -380,7 +458,38 @@ A reasonable response:
         "appearance": "Silver hair pinned back, glasses on a chain.",
         "current_state": "Behind the counter, arranging a bouquet. Will engage when greeted.",
         "_what_could_change_my_mind": "If the player names the recipient (an old teacher, a specific name) and explains the relationship, Rivka softens. She especially responds to gestures of gratitude toward teachers — her sister was one."
-      }
+      },
+      "mock_responses": [
+        {
+          "when": ["teacher", "מורה", "thank", "תודה", "remember", "זוכר", "old", "ותיק"],
+          "reply_he": "אה... מורה ותיקה. למה לא אמרת ככה מהתחלה. בסדר, אני אסדר את זה. מה הכתובת?",
+          "reply_en": "Ah... an old teacher. Why didn't you say so from the start. Okay, I'll arrange it. What's the address?",
+          "mood": "happy",
+          "trust_delta": 2,
+          "recognized_concepts": ["genuine_gesture_acknowledged"]
+        },
+        {
+          "when": ["help", "what", "מה", "going on", "קורה"],
+          "reply_he": "אני מוכרת פרחים. מה בדיוק אתה רוצה?",
+          "reply_en": "I sell flowers. What exactly do you want?",
+          "mood": "neutral",
+          "trust_delta": 0
+        },
+        {
+          "when": ["hi", "hello", "shalom", "שלום", "היי"],
+          "reply_he": "שלום, אדוני. מה אתה מחפש?",
+          "reply_en": "Hello, sir. What are you looking for?",
+          "mood": "neutral",
+          "trust_delta": 0
+        },
+        {
+          "when": [],
+          "reply_he": "תסביר לי קודם בשביל מי הפרחים. אני לא שולחת לסתם.",
+          "reply_en": "Tell me first who the flowers are for. I don't send them to just anyone.",
+          "mood": "suspicious",
+          "trust_delta": -1
+        }
+      ]
     },
     {
       "kind": "npc",
@@ -395,12 +504,44 @@ A reasonable response:
       "initial_trust": 2,
       "knows_about": ["rivka", "shop_lore"],
       "watching_for": [],
+      "can_reveal": ["rivka_soft_spot_teachers"],
       "attributes": {
         "personality": "Twenty-five, the owner's apprentice. Knows Rivka well and will gently nudge a polite customer in the right direction.",
         "appearance": "Long apron, hair in a messy bun.",
         "current_state": "Trimming stems at the side table. Will chat freely.",
         "what_she_might_share": "Rivka has a soft spot for teachers. She also doesn't trust 'anonymous' unless the customer explains why."
-      }
+      },
+      "mock_responses": [
+        {
+          "when": ["Rivka", "רבקה", "boss", "owner", "advice", "tip", "trust", "אמון"],
+          "reply_he": "תקשיב, סוד קטן: לרבקה יש חולשה למורים. אחותה הייתה מורה. אם זה רלוונטי, תזכיר את זה.",
+          "reply_en": "Listen, little secret: Rivka has a soft spot for teachers. Her sister was a teacher. If it's relevant, mention it.",
+          "mood": "happy",
+          "trust_delta": 1,
+          "revealed_concepts": ["rivka_soft_spot_teachers"]
+        },
+        {
+          "when": ["help", "stuck", "what", "מה", "תקועה", "תקוע"],
+          "reply_he": "אם רבקה לא מוכנה לשלוח, יש לזה סיבה. תסביר לה את הסיפור האמיתי.",
+          "reply_en": "If Rivka won't send, there's a reason. Explain the real story to her.",
+          "mood": "neutral",
+          "trust_delta": 0
+        },
+        {
+          "when": ["hi", "hello", "shalom", "שלום", "היי"],
+          "reply_he": "היי! מה אני יכולה לעזור?",
+          "reply_en": "Hi! How can I help?",
+          "mood": "happy",
+          "trust_delta": 0
+        },
+        {
+          "when": [],
+          "reply_he": "אני רק העוזרת. תשאל אותי על רבקה או על החנות, אני אעזור.",
+          "reply_en": "I'm just the assistant. Ask me about Rivka or the shop, I'll help.",
+          "mood": "neutral",
+          "trust_delta": 0
+        }
+      ]
     },
     {
       "kind": "object",
@@ -435,9 +576,19 @@ A reasonable response:
     {
       "id": "genuine_gesture_acknowledged",
       "description": "The player has explained, to Rivka, who the recipient is (an old teacher) and why the anonymous gesture is appropriate — a thank-you, an unspoken apology, a remembrance. Specifics matter: a name or a specific memory carries weight. NOT triggered by 'just trust me' or generic appeals. Rivka will recognize this when the player has demonstrated genuine motivation, not just persistence."
+    },
+    {
+      "id": "rivka_soft_spot_teachers",
+      "description": "Noa has shared with the player that Rivka has a soft spot for teachers (her sister was one). This is the unlock — knowing this lets the player frame their pitch to Rivka in a way that lands."
     }
   ],
   "triggers": [
+    {
+      "id": "got_the_hint",
+      "description": "Noa told the player about Rivka's soft spot for teachers.",
+      "condition": { "kind": "concept_revealed", "npc": "noa", "concept": "rivka_soft_spot_teachers" },
+      "on_fire": ["bookmark"]
+    },
     {
       "id": "order_placed",
       "description": "Rivka agreed to send the flowers anonymously.",
@@ -453,6 +604,8 @@ A reasonable response:
   ]
 }
 ```
+
+Notice the info handoff: Noa's `can_reveal` contains `rivka_soft_spot_teachers`; Noa fires a `concept_revealed` bookmark when she shares it; the player learns that Rivka responds to teacher-related stories; the player goes back to Rivka and frames the pitch around their old teacher; Rivka's `concept_recognized` fires `genuine_gesture_acknowledged` and ends the scene. The teacher reads the export and sees both events with timestamps — the moment the hint was acquired and the moment it was used.
 
 (Tile array elided for space; in the real output, expand it fully.)
 
@@ -470,6 +623,10 @@ A reasonable response:
 - **Don't overload private attributes with everything.** Pick 1–3 high-leverage private keys per major NPC. The model uses these well; ten of them dilute each other.
 - **Don't write triggers for trivia.** A trigger is either a teacher-bookmark or the win. Avoid clutter.
 - **Don't pair a `secret_holder` + `suspicious` with no `helper`.** Dead-end scene.
+- **Don't leave info-broker NPCs with empty `can_reveal`.** If the puzzle is "go get info from X and bring it to Y," the engine has no way to record that the player got it unless X has the concept in `can_reveal`. The transcript will show the words, but the "Learned" panel and the export's reveal events will be silent. This is the most common reason an info-handoff scene "looks right but feels broken" to the teacher.
+- **Don't put the same concept in `watching_for` AND `can_reveal` on the same NPC.** That makes no sense (an NPC listening for and sharing the same idea simultaneously). For a relay scene, split the roles across two different NPCs.
+- **Don't ship a scene without mock responses.** Even a "perfect" scene structure is unverifiable until the curator can play it without an LLM. Authoring mocks takes you maybe two extra minutes per NPC and gives the curator full confidence the level wires up correctly. Skipping this is the most common cause of "I imported the scene but I have no idea if it works."
+- **Don't author mocks that bypass the puzzle.** A `secret_holder`'s critical-path mock should still feel like an earned moment — keyword-trigger on substantive language, not on "give me the secret" or "tell me everything." The mock simulates a believable player win, not an automatic one.
 
 ---
 

@@ -93,6 +93,10 @@ export function buildSystemPrompt(scene: SceneDefinition, npc: NPCEntity): strin
     .map((cid) => concepts.find((c) => c.id === cid))
     .filter((c): c is Concept => !!c);
 
+  const canReveal = (npc.can_reveal ?? [])
+    .map((cid) => concepts.find((c) => c.id === cid))
+    .filter((c): c is Concept => !!c);
+
   return [
     `You are an NPC in a Hebrew language learning scene. The player walks up and starts a conversation. Respond in character, in Hebrew, and report state via the structured response.`,
 
@@ -129,6 +133,12 @@ export function buildSystemPrompt(scene: SceneDefinition, npc: NPCEntity): strin
           .join("\n")}`
       : "",
 
+    canReveal.length > 0
+      ? `# CONCEPTS YOU MAY REVEAL\nYou may share any of these concepts with the player when it's natural to do so. When your reply genuinely contains the content described by a concept, include that concept id in revealed_concepts. The engine surfaces this in the player's "Learned" panel and in the teacher's export.\n${canReveal
+          .map((c) => `  - ${c.id}: ${c.description}`)
+          .join("\n")}`
+      : "",
+
     `# OUTPUT FIELDS
 
 - reply_he: VERY short. Aim for 1 sentence; 2 max except in pivotal moments. Target under ~20 Hebrew words.
@@ -136,6 +146,7 @@ export function buildSystemPrompt(scene: SceneDefinition, npc: NPCEntity): strin
 - mood: your current expression — neutral / happy / suspicious / annoyed / surprised / thinking.
 - trust_delta: how trust shifted this turn. Range -3..+3. Most turns are -1, 0, +1. Reserve ±2/±3 for big moments.
 - recognized_concepts: concept ids you recognized the player conveying THIS turn. Only list a concept if the player genuinely communicated it — not just asked about it.
+- revealed_concepts: concept ids YOUR REPLY conveys to the player THIS turn (drawn from "concepts you may reveal" above). Only list a concept if your reply_he literally contains its content. Don't list concepts you only allude to.
 
 # CRITICAL RULES
 

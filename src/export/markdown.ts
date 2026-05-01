@@ -1,4 +1,5 @@
 import type {
+  Concept,
   Entity,
   NPCEntity,
   SessionEvent,
@@ -40,6 +41,15 @@ export function renderMarkdown(exp: SessionExport): string {
     }
   }
 
+  if (session.learned_concepts.length > 0) {
+    lines.push("");
+    lines.push("## Concepts learned by player");
+    for (const cid of session.learned_concepts) {
+      const c = scene.concepts.find((cc) => cc.id === cid);
+      lines.push(`- **${cid}** — ${c?.description ?? ""}`);
+    }
+  }
+
   // ---- Single chronological transcript ----
   // Walk the event log in order so the teacher sees how the student moved
   // between NPCs. Conversation, pickups, gives, triggers, first-meets all
@@ -50,9 +60,13 @@ export function renderMarkdown(exp: SessionExport): string {
     entityLookup.set(e.id, e);
     if (e.kind === "npc") npcLookup.set(e.id, e);
   }
+  const conceptLookup = new Map<string, Concept>();
+  for (const c of scene.concepts) conceptLookup.set(c.id, c);
 
   const transcriptLines = session.events
-    .map((ev) => renderEvent(ev, npcLookup, entityLookup, session.player_name))
+    .map((ev) =>
+      renderEvent(ev, npcLookup, entityLookup, conceptLookup, session.player_name),
+    )
     .filter((s): s is string => s !== null);
 
   if (transcriptLines.length > 0) {
@@ -85,6 +99,7 @@ function renderEvent(
   ev: SessionEvent,
   npcs: Map<string, NPCEntity>,
   entities: Map<string, Entity>,
+  concepts: Map<string, Concept>,
   playerName: string,
 ): string | null {
   const player = playerName || "Player";
@@ -101,6 +116,14 @@ function renderEvent(
       const npcLabel = npcs.get(npcId)?.name_en ?? npcId;
       const text = String(ev.data.reply_he ?? "");
       return `> **${npcLabel}:** ${text}`;
+    }
+    case "concept_revealed": {
+      const npcId = String(ev.data.from ?? "");
+      const npcLabel = npcs.get(npcId)?.name_en ?? npcId;
+      const conceptId = String(ev.data.concept ?? "");
+      const concept = concepts.get(conceptId);
+      const desc = concept?.description ?? conceptId;
+      return `*— ${npcLabel} revealed **${conceptId}** — ${desc}*`;
     }
     case "npc_met": {
       const npcId = String(ev.data.npc ?? "");

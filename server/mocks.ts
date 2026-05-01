@@ -19,6 +19,7 @@ const FALLBACK_REPLY: NPCActionResponse = {
   mood: "thinking",
   trust_delta: 0,
   recognized_concepts: [],
+  revealed_concepts: [],
 };
 
 export function buildMockResponse(
@@ -52,6 +53,9 @@ function materialize(m: MockResponse): NPCActionResponse {
     trust_delta: typeof m.trust_delta === "number" ? m.trust_delta : 0,
     recognized_concepts: Array.isArray(m.recognized_concepts)
       ? m.recognized_concepts.slice()
+      : [],
+    revealed_concepts: Array.isArray(m.revealed_concepts)
+      ? m.revealed_concepts.slice()
       : [],
   };
 }

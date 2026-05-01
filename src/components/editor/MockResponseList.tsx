@@ -31,6 +31,7 @@ export function MockResponseList({ npc, concepts, onChange }: Props) {
         mood: "neutral",
         trust_delta: 0,
         recognized_concepts: [],
+        revealed_concepts: [],
       },
     ]);
 
@@ -47,6 +48,9 @@ export function MockResponseList({ npc, concepts, onChange }: Props) {
   };
 
   const watchedConcepts = concepts.filter((c) => npc.watching_for.includes(c.id));
+  const revealableConcepts = concepts.filter((c) =>
+    (npc.can_reveal ?? []).includes(c.id),
+  );
 
   return (
     <div className="mock-list">
@@ -170,6 +174,33 @@ export function MockResponseList({ npc, concepts, onChange }: Props) {
                               ? cur.filter((x) => x !== c.id)
                               : [...cur, c.id];
                             updateAt(i, { recognized_concepts: next });
+                          }}
+                        />
+                        <span>{c.id}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {revealableConcepts.length > 0 && (
+              <div className="field">
+                <span className="field-label">Revealed concepts (this canned reply pretends to share these with the player)</span>
+                <div className="fact-checkboxes">
+                  {revealableConcepts.map((c) => {
+                    const checked = (m.revealed_concepts ?? []).includes(c.id);
+                    return (
+                      <label key={c.id} className="fact-checkbox">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => {
+                            const cur = m.revealed_concepts ?? [];
+                            const next = checked
+                              ? cur.filter((x) => x !== c.id)
+                              : [...cur, c.id];
+                            updateAt(i, { revealed_concepts: next });
                           }}
                         />
                         <span>{c.id}</span>

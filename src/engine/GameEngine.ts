@@ -42,6 +42,7 @@ export function initialState(
       trust: npc.initial_trust,
       mood: npc.initial_mood,
       recognized: [],
+      revealed: [],
     };
     chats[npc.id] = [];
   }
@@ -75,6 +76,7 @@ export function initialState(
     npcs: npcStates,
     chats,
     npcs_met: [],
+    learned_concepts: [],
     fired_triggers: [],
     events,
     status: "playing",
@@ -151,11 +153,13 @@ export function applyNPCResponse(
 
   const newTrust = clamp(npcState.trust + action.trust_delta, 0, 5);
   const newRecognized = unique([...npcState.recognized, ...action.recognized_concepts]);
+  const newRevealed = unique([...npcState.revealed, ...action.revealed_concepts]);
 
   const updatedNPC: NPCRuntimeState = {
     trust: newTrust,
     mood: action.mood,
     recognized: newRecognized,
+    revealed: newRevealed,
   };
 
   const replyEvent: SessionEvent = {
@@ -169,13 +173,28 @@ export function applyNPCResponse(
       mood: action.mood,
       trust_after: newTrust,
       recognized_concepts: action.recognized_concepts,
+      revealed_concepts: action.revealed_concepts,
       mock: state.mock_mode_active,
     },
   };
 
+  // New concepts the player has just learned (i.e., revealed by this NPC for
+  // the first time in this session).
+  const fresh = action.revealed_concepts.filter(
+    (c) => !state.learned_concepts.includes(c),
+  );
+
+  const reveals: SessionEvent[] = fresh.map((concept) => ({
+    turn: state.turn,
+    at: new Date().toISOString(),
+    kind: "concept_revealed",
+    data: { from: npcId, concept },
+  }));
+
   let next: SceneRuntimeState = {
     ...state,
     npcs: { ...state.npcs, [npcId]: updatedNPC },
+    learned_concepts: unique([...state.learned_concepts, ...action.revealed_concepts]),
     chats: {
       ...state.chats,
       [npcId]: [
@@ -186,16 +205,21 @@ export function applyNPCResponse(
           translation: action.reply_en,
           mood: action.mood,
           recognized_concepts: action.recognized_concepts,
+          revealed_concepts: action.revealed_concepts,
           trust_after: newTrust,
         },
       ],
     },
-    events: [...state.events, replyEvent],
+    events: [...state.events, replyEvent, ...reveals],
   };
 
-  // Fire triggers caused by recognized concepts.
+  // Fire triggers caused by recognized concepts (player → NPC).
   for (const concept of action.recognized_concepts) {
-    next = fireTriggersForConcept(next, scene, npcId, concept);
+    next = fireTriggersForRecognized(next, scene, npcId, concept);
+  }
+  // Fire triggers caused by revealed concepts (NPC → player).
+  for (const concept of action.revealed_concepts) {
+    next = fireTriggersForRevealed(next, scene, npcId, concept);
   }
 
   return next;
@@ -305,7 +329,7 @@ export function endSession(state: SceneRuntimeState): SceneRuntimeState {
 
 // ---- Trigger machinery ----
 
-function fireTriggersForConcept(
+function fireTriggersForRecognized(
   state: SceneRuntimeState,
   scene: SceneDefinition,
   npcId: string,
@@ -316,6 +340,22 @@ function fireTriggersForConcept(
     scene,
     (t) =>
       t.condition.kind === "concept_recognized" &&
+      t.condition.npc === npcId &&
+      t.condition.concept === concept,
+  );
+}
+
+function fireTriggersForRevealed(
+  state: SceneRuntimeState,
+  scene: SceneDefinition,
+  npcId: string,
+  concept: string,
+): SceneRuntimeState {
+  return fireTriggers(
+    state,
+    scene,
+    (t) =>
+      t.condition.kind === "concept_revealed" &&
       t.condition.npc === npcId &&
       t.condition.concept === concept,
   );
