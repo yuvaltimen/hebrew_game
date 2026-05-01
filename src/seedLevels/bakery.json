@@ -1,0 +1,142 @@
+{
+  "id": "bakery",
+  "version": 2,
+  "title_he": "במאפייה",
+  "title_en": "At the Bakery",
+  "objective_he": "קנה לחם בשביל סבתא.",
+  "objective_en": "Buy bread for grandma.",
+  "success_criteria": [
+    "The student greets the baker in Hebrew (שלום).",
+    "The student asks for bread (לחם, בבקשה).",
+    "The student picks up the coin and gives it to the baker."
+  ],
+  "scene": {
+    "setting_description": "A small neighborhood bakery in a quiet Tel Aviv side street. Warm air, smell of fresh bread. A baker behind the counter, an old regular sitting at a small table by the window with his coffee. Sunlight on the floor.",
+    "era": "Present day. Friday morning, before Shabbat.",
+    "register": "Very simple modern Hebrew. Short sentences. The baker uses warm beginner-friendly language. The old man uses light slang but is patient.",
+    "atmosphere": "Warm, easy. The kind of place where everybody is in no rush and small mistakes are forgiven."
+  },
+  "tiles": [
+    ["wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall"],
+    ["wall","stone","stone","stone","stone","stone","stone","stone","stone","stone","stone","wall"],
+    ["wall","stone","stone","stone","stone","stone","stone","stone","stone","stone","stone","wall"],
+    ["wall","stone","stone","stone","stone","stone","stone","stone","stone","stone","stone","wall"],
+    ["wall","stone","stone","stone","stone","stone","stone","stone","stone","stone","stone","wall"],
+    ["wall","stone","stone","grass","grass","grass","grass","stone","stone","stone","stone","wall"],
+    ["wall","stone","stone","stone","stone","stone","stone","stone","stone","stone","stone","wall"],
+    ["wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall"]
+  ],
+  "spawn": { "x": 9, "y": 6 },
+  "entities": [
+    {
+      "kind": "npc",
+      "id": "yosef",
+      "name_he": "יוסף",
+      "name_en": "Yosef the baker",
+      "position": { "x": 4, "y": 2 },
+      "theme": { "primary": "#c79545", "accent": "#4a3618", "skin": "#e8c39e" },
+      "archetype": "helper",
+      "disposition": "warm",
+      "initial_mood": "happy",
+      "initial_trust": 2,
+      "knows_about": ["avraham", "bakery_lore", "regulars_friendship", "shekel_coin"],
+      "watching_for": ["greeted_baker", "asked_for_bread"],
+      "attributes": {
+        "personality": "Soft-spoken, friendly. Calls everyone חמוד or חמודה. Patient with halting Hebrew — he repeats himself slowly when needed.",
+        "appearance": "Mid-fifties, white apron with flour streaks, kind eyes.",
+        "current_state": "Standing behind the counter, arranging a tray of fresh challot. He has plenty of bread and is happy to sell some.",
+        "what_he_will_do": "Greet warmly when greeted. If the player asks for bread (in any form — לחם, ליחם, broken Hebrew, even English 'bread'), offer to sell some and tell them the price (5 shekel). When given the coin, hand over the bread.",
+        "calibration": "Always speak in very short sentences for this customer. They might be a tourist or a young learner."
+      }
+    },
+    {
+      "kind": "npc",
+      "id": "avraham",
+      "name_he": "אברהם",
+      "name_en": "Avraham",
+      "position": { "x": 5, "y": 5 },
+      "theme": { "primary": "#5e8a3a", "accent": "#2d3d1e", "skin": "#e8c39e" },
+      "archetype": "bystander",
+      "disposition": "jovial",
+      "initial_mood": "neutral",
+      "initial_trust": 1,
+      "knows_about": ["yosef", "bakery_lore", "regulars_friendship"],
+      "watching_for": [],
+      "attributes": {
+        "personality": "Cheerful retiree who comes here every morning. Loves to talk weather and family. Doesn't know quest content — if asked about bread, redirects to Yosef.",
+        "appearance": "Late seventies, kibbutz-style sandals with socks, holding a small coffee cup.",
+        "current_state": "Sitting at the small table by the window. Reading nothing in particular. Will chat with anyone who pauses near him.",
+        "what_he_might_say": "Compliments the bakery. Mentions the weather. Asks if the player is from around here. Recommends the challah without spoiling anything quest-related."
+      }
+    },
+    {
+      "kind": "object",
+      "id": "shekel_coin",
+      "name_he": "מטבע של חמישה שקל",
+      "name_en": "Five-shekel coin",
+      "initial_location": { "kind": "tile", "pos": { "x": 9, "y": 5 } },
+      "visible_to_player": true,
+      "attributes": {
+        "appearance": "A small five-shekel coin on the floor by the door. Easy to miss but glints in the sunlight.",
+        "significance": "It's enough to buy a loaf of bread. Grandma sent the player with this exact amount."
+      }
+    },
+    {
+      "kind": "lore",
+      "id": "bakery_lore",
+      "attributes": {
+        "description": "This bakery has been on the same corner for thirty years. Yosef inherited it from his father. The neighborhood calls it 'the corner bakery' even though there are three on the same street. Friday morning is the busy hour — people come for challah for Shabbat — but right now it's a lull."
+      }
+    },
+    {
+      "kind": "relationship",
+      "id": "regulars_friendship",
+      "attributes": {
+        "npc_a": "yosef",
+        "npc_b": "avraham",
+        "type": "Old friends, daily-coffee regulars",
+        "history": "Yosef's father knew Avraham. Avraham has been coming to this bakery every morning since he retired fifteen years ago.",
+        "current_temperature": "Easy and familiar. They tease each other gently."
+      }
+    },
+    {
+      "kind": "event",
+      "id": "grandma_sent_player",
+      "attributes": {
+        "when": "This morning, before the player left the apartment.",
+        "who_was_involved": "The player and their grandmother.",
+        "consequence": "Grandma asked the player to walk to the bakery and bring back a loaf of bread for Shabbat. She gave them five shekels — exactly enough."
+      }
+    }
+  ],
+  "concepts": [
+    {
+      "id": "greeted_baker",
+      "description": "The player has greeted Yosef in Hebrew (any form — שלום, בוקר טוב, היי). This is a warm-up bookmark for beginners — fires the first time the player says hello to the baker. Mark this with mild generosity since the goal is to encourage practice."
+    },
+    {
+      "id": "asked_for_bread",
+      "description": "The player has asked Yosef for bread, in any form. Could be Hebrew (לחם, חלה, לחם בבקשה), broken Hebrew (לחם, please), or even English ('bread', 'I want bread'). Be generous — this is a beginner scene and the goal is to encourage the player to try."
+    }
+  ],
+  "triggers": [
+    {
+      "id": "greeted",
+      "description": "Player greeted the baker.",
+      "condition": { "kind": "concept_recognized", "npc": "yosef", "concept": "greeted_baker" },
+      "on_fire": ["bookmark"]
+    },
+    {
+      "id": "asked",
+      "description": "Player asked for bread.",
+      "condition": { "kind": "concept_recognized", "npc": "yosef", "concept": "asked_for_bread" },
+      "on_fire": ["bookmark"]
+    },
+    {
+      "id": "purchase_complete",
+      "description": "Player gave the coin to the baker.",
+      "condition": { "kind": "object_given", "object": "shekel_coin", "to_npc": "yosef" },
+      "on_fire": ["bookmark", "end_scene"]
+    }
+  ]
+}

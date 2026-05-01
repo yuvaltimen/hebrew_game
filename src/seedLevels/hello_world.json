@@ -1,0 +1,81 @@
+{
+  "id": "hello_world",
+  "version": 2,
+  "title_he": "שלום עולם",
+  "title_en": "Hello World",
+  "objective_he": "תן לדודו את המפתח שעל הרצפה.",
+  "objective_en": "Give Dudu the key on the floor.",
+  "success_criteria": [
+    "The player walks over to the key and picks it up.",
+    "The player walks to Dudu and gives him the key."
+  ],
+  "scene": {
+    "setting_description": "A small empty practice room with stone walls and stone floor. Nothing decorates it. One person stands waiting. A small key glints on the floor in front of him.",
+    "era": "It doesn't matter — this is a tutorial space.",
+    "register": "Simple, friendly modern Hebrew. Beginner-level. No slang.",
+    "atmosphere": "Quiet, deliberately empty. The kind of starter screen any game would have."
+  },
+  "tiles": [
+    ["wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall"],
+    ["wall","stone","stone","stone","stone","stone","stone","stone","stone","stone","stone","wall"],
+    ["wall","stone","stone","stone","stone","stone","stone","stone","stone","stone","stone","wall"],
+    ["wall","stone","stone","stone","stone","stone","stone","stone","stone","stone","stone","wall"],
+    ["wall","stone","stone","stone","stone","stone","stone","stone","stone","stone","stone","wall"],
+    ["wall","stone","stone","stone","stone","stone","stone","stone","stone","stone","stone","wall"],
+    ["wall","stone","stone","stone","stone","stone","stone","stone","stone","stone","stone","wall"],
+    ["wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall"]
+  ],
+  "spawn": { "x": 2, "y": 4 },
+  "entities": [
+    {
+      "kind": "npc",
+      "id": "dudu",
+      "name_he": "דודו",
+      "name_en": "Dudu",
+      "position": { "x": 9, "y": 4 },
+      "theme": { "primary": "#c44545", "accent": "#3a1e1e", "skin": "#e8c39e" },
+      "archetype": "helper",
+      "disposition": "warm",
+      "initial_mood": "happy",
+      "initial_trust": 3,
+      "knows_about": ["key"],
+      "watching_for": [],
+      "attributes": {
+        "personality": "Cheerful tutorial guide. Smiles a lot. Patient with first-time players.",
+        "appearance": "Older man in a faded red shirt, round glasses, warm wave.",
+        "current_state": "Standing in the middle of the room, glancing now and then at the key on the floor. Waiting for the player to bring it to him.",
+        "what_he_says_when_player_arrives_empty_handed": "Hi! Welcome. There's a key on the floor over there — could you bring it to me? Press E to pick it up, then walk over and use the Give button.",
+        "what_he_says_when_player_holds_the_key": "Yes! Just walk over and give it to me.",
+        "what_he_says_after_receiving_the_key": "Thank you! That's the whole game. You picked something up, you gave it to someone. The rest just builds on this."
+      }
+    },
+    {
+      "kind": "object",
+      "id": "key",
+      "name_he": "מפתח",
+      "name_en": "Key",
+      "initial_location": { "kind": "tile", "pos": { "x": 5, "y": 4 } },
+      "visible_to_player": true,
+      "attributes": {
+        "appearance": "A small brass key, half-tarnished.",
+        "significance": "It's just a key. Dudu wants it."
+      }
+    },
+    {
+      "kind": "lore",
+      "id": "tutorial_lore",
+      "attributes": {
+        "description": "This is a tutorial. The player is here to learn one thing: how to pick up an object and give it to an NPC. Stay friendly and direct."
+      }
+    }
+  ],
+  "concepts": [],
+  "triggers": [
+    {
+      "id": "key_delivered",
+      "description": "Player handed the key to Dudu.",
+      "condition": { "kind": "object_given", "object": "key", "to_npc": "dudu" },
+      "on_fire": ["bookmark", "end_scene"]
+    }
+  ]
+}

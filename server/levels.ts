@@ -9,12 +9,22 @@
 
 import type { Entity, NPCEntity, SceneDefinition } from "../src/types.js";
 import { COURTYARD_SEED } from "../src/seedLevels/courtyard.js";
+import helloWorldSeed from "../src/seedLevels/hello_world.json" with { type: "json" };
+import bakerySeed from "../src/seedLevels/bakery.json" with { type: "json" };
+import shabbatDinnerSeed from "../src/seedLevels/shabbat_dinner.json" with { type: "json" };
 import { getSupabase, isSupabaseConfigured } from "./supabase.js";
 
 const TABLE = "levels";
 
 // Scenes that ship with the app. Inserted on first boot if absent.
-const SEEDS: SceneDefinition[] = [COURTYARD_SEED];
+// Order chosen so the start screen lists them by difficulty: tutorial first,
+// beginner next, advanced political scene third, courtyard reference fourth.
+const SEEDS: SceneDefinition[] = [
+  helloWorldSeed as unknown as SceneDefinition,
+  bakerySeed as unknown as SceneDefinition,
+  shabbatDinnerSeed as unknown as SceneDefinition,
+  COURTYARD_SEED,
+];
 
 export async function seedIfMissing(): Promise<void> {
   if (!isSupabaseConfigured()) {
