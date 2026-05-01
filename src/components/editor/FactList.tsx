@@ -7,7 +7,11 @@ interface Props {
 }
 
 export function FactList({ facts, onChange }: Props) {
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  // Track expansion by index, not id. The id is editable in the form, so using
+  // it as state would collapse the row the moment the user retyped the id
+  // (the React key would change, the row would unmount, and the stored
+  // expandedId would no longer match anything).
+  const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
 
   const addFact = () => {
     const existingIds = new Set(facts.map((f) => f.id));
@@ -24,31 +28,37 @@ export function FactList({ facts, onChange }: Props) {
       content_en: "",
     };
     onChange([...facts, fresh]);
-    setExpandedId(id);
+    setExpandedIndex(facts.length); // newly appended row's index
   };
 
-  const updateFact = (id: string, patch: Partial<Fact>) => {
-    onChange(facts.map((f) => (f.id === id ? { ...f, ...patch } : f)));
+  const updateFact = (index: number, patch: Partial<Fact>) => {
+    onChange(facts.map((f, i) => (i === index ? { ...f, ...patch } : f)));
   };
 
-  const deleteFact = (id: string) => {
-    if (!confirm(`Delete fact "${id}"? Any NPC that references it will lose the link.`)) return;
-    onChange(facts.filter((f) => f.id !== id));
-    if (expandedId === id) setExpandedId(null);
+  const deleteFact = (index: number) => {
+    const fact = facts[index];
+    if (!fact) return;
+    if (!confirm(`Delete fact "${fact.id}"? Any NPC that references it will lose the link.`)) return;
+    onChange(facts.filter((_, i) => i !== index));
+    setExpandedIndex((curr) => {
+      if (curr === null) return null;
+      if (curr === index) return null;
+      return curr > index ? curr - 1 : curr;
+    });
   };
 
   return (
     <div className="fact-list">
-      {facts.map((fact) => (
+      {facts.map((fact, i) => (
         <FactRow
-          key={fact.id}
+          key={i}
           fact={fact}
-          expanded={expandedId === fact.id}
+          expanded={expandedIndex === i}
           onToggle={() =>
-            setExpandedId((curr) => (curr === fact.id ? null : fact.id))
+            setExpandedIndex((curr) => (curr === i ? null : i))
           }
-          onDelete={() => deleteFact(fact.id)}
-          onUpdate={(patch) => updateFact(fact.id, patch)}
+          onDelete={() => deleteFact(i)}
+          onUpdate={(patch) => updateFact(i, patch)}
         />
       ))}
       <button type="button" className="btn-add" onClick={addFact}>

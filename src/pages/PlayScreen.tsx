@@ -144,7 +144,26 @@ function PlayInner({
 
   // Keyboard.
   useEffect(() => {
+    // Movement and SPACE-to-talk must not fire when the user is typing in the
+    // chat input (or any other editable field). Without this guard, typing 'd'
+    // in the chat would set the move-right flag — and because the chat textarea
+    // pauses the game loop, the player would start moving right the moment the
+    // chat closes. preventDefault on the same keys would also swallow the
+    // letters before they reached the input.
+    const isEditableTarget = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (!t) return false;
+      const tag = t.tagName;
+      return (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        t.isContentEditable
+      );
+    };
+
     const setKey = (e: KeyboardEvent, down: boolean) => {
+      if (isEditableTarget(e)) return;
       const k = e.key.toLowerCase();
       if (k === "w" || k === "arrowup") inputRef.current.up = down;
       else if (k === "s" || k === "arrowdown") inputRef.current.down = down;
@@ -154,7 +173,7 @@ function PlayInner({
       e.preventDefault();
     };
     const onDown = (e: KeyboardEvent) => {
-      if (e.key === " " && !stateRef.current.activeChat) {
+      if (e.key === " " && !stateRef.current.activeChat && !isEditableTarget(e)) {
         const cur = stateRef.current;
         const id = nearestInteractable(cur, level);
         if (id) {
@@ -167,6 +186,10 @@ function PlayInner({
       if (e.key === "Escape") {
         if (stateRef.current.activeChat) {
           setState(closeChat(stateRef.current));
+          // Clear movement input — a key may have been physically held when
+          // the chat opened (we reset on open), but a stale keydown that
+          // landed on the chat input would otherwise be missed by the guard.
+          inputRef.current = { up: false, down: false, left: false, right: false };
         } else {
           onExit();
         }

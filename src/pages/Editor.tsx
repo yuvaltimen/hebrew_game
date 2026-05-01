@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MapEditor, type EditorTool } from "../components/editor/MapEditor";
 import { NPCList } from "../components/editor/NPCList";
 import { FactList } from "../components/editor/FactList";
@@ -24,10 +24,17 @@ export function Editor({ levelId, existingIds, onSaved, onExit, onPlayTest }: Pr
   const [saveError, setSaveError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
 
+  // existingIds is only consulted at initial-load time (to pick a unique slug
+  // for a brand-new draft). If we put it in the effect's dep array, the parent
+  // re-creating the array on every render would re-fire the load — which on a
+  // saved level would re-fetch and clobber any in-flight edits.
+  const existingIdsRef = useRef(existingIds);
+  existingIdsRef.current = existingIds;
+
   // Load existing or seed a fresh draft.
   useEffect(() => {
     if (levelId === null) {
-      setDraft(blankLevel(existingIds));
+      setDraft(blankLevel(existingIdsRef.current));
       setDirty(true); // brand-new, never saved
       return;
     }
@@ -42,7 +49,7 @@ export function Editor({ levelId, existingIds, onSaved, onExit, onPlayTest }: Pr
     return () => {
       cancelled = true;
     };
-  }, [levelId, existingIds]);
+  }, [levelId]);
 
   const update = useCallback(<K extends keyof LevelDefinition>(
     patch: Partial<LevelDefinition>,
