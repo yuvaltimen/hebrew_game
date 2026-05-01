@@ -47,6 +47,21 @@ export type NPCArchetype =
 // suspicious; both produce playable, coherent characters.
 export type NPCDisposition = "warm" | "reserved" | "suspicious" | "jovial";
 
+// A canned response used in Mock mode — testing flow without LLM calls.
+// The matcher walks the array in order, returning the first whose `when`
+// keywords appear (case-insensitive) in the player's message.
+export interface MockResponse {
+  // Trigger keywords (any one matching wins). Hebrew or English.
+  // Empty array = catch-all fallback (use as the last entry).
+  when: string[];
+  reply_he: string;
+  reply_en?: string;
+  mood?: Mood;
+  trust_delta?: number;
+  shared_facts?: string[];
+  received_facts?: string[];
+}
+
 export interface NPCDefinition {
   id: string;
   name_he: string;
@@ -74,6 +89,8 @@ export interface NPCDefinition {
   expects: string[];
   // Initial mood at session start.
   initialMood: Mood;
+  // Curator-defined canned responses for Mock mode — never visible to students.
+  mockResponses?: MockResponse[];
 }
 
 // ---- Grading metric: what the level is *trying* to teach/test ----
@@ -152,6 +169,10 @@ export interface ChatRequest {
   history: ChatMessage[];
   npcState: NPCRuntimeState;
   knownFacts: string[];
+  // When true AND the request carries a valid X-Designer-Token, the server
+  // replies from the NPC's mockResponses instead of calling the LLM.
+  // Server rejects (403) if mock=true without a valid token.
+  mock?: boolean;
 }
 
 export interface NPCActionResponse {

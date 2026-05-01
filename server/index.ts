@@ -25,6 +25,42 @@ app.get("/api/health", (_req, res) => {
   res.json({ ok: true });
 });
 
+// ---- Designer auth ----
+//
+// The DESIGNER_TOKEN env var is the shared secret. Curator pastes it into the
+// frontend once via the "Designer access" flow; the frontend stores it in
+// localStorage and sends it as `X-Designer-Token` on requests that need it.
+// Students never know the token, so they can't toggle mock mode or pass the
+// designer-only checks below.
+
+function getDesignerToken(): string | null {
+  const t = process.env.DESIGNER_TOKEN;
+  return t && t.trim() ? t.trim() : null;
+}
+
+function isDesigner(req: express.Request): boolean {
+  const expected = getDesignerToken();
+  if (!expected) return false;
+  const supplied = req.header("x-designer-token");
+  return typeof supplied === "string" && supplied === expected;
+}
+
+app.post("/api/designer/auth", (req, res) => {
+  const expected = getDesignerToken();
+  if (!expected) {
+    res
+      .status(503)
+      .json({ error: "designer mode is not configured on this server" });
+    return;
+  }
+  const { token } = (req.body ?? {}) as { token?: string };
+  if (typeof token !== "string" || token !== expected) {
+    res.status(401).json({ error: "invalid token" });
+    return;
+  }
+  res.json({ ok: true });
+});
+
 // ---- Levels ----
 
 app.get("/api/levels", async (_req, res) => {
@@ -111,6 +147,13 @@ app.post("/api/chat", async (req, res) => {
       typeof body.message !== "string"
     ) {
       res.status(400).json({ error: "missing required fields" });
+      return;
+    }
+    // Mock mode is designer-only. Reject with 403 if the request asks for
+    // mock=true without a valid designer token. Real LLM calls remain open
+    // to all (students need them).
+    if (body.mock && !isDesigner(req)) {
+      res.status(403).json({ error: "mock mode requires designer auth" });
       return;
     }
     const result = await handleChat(body);

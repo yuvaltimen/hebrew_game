@@ -4,10 +4,13 @@ import {
   DISPOSITIONS,
   THEME_PRESETS,
   type Fact,
+  type MockResponse,
   type NPCArchetype,
   type NPCDefinition,
   type NPCDisposition,
 } from "../../types";
+import { isDesigner } from "../../api/designer";
+import { MockResponseList } from "./MockResponseList";
 
 interface Props {
   npcs: NPCDefinition[];
@@ -227,11 +230,56 @@ function NPCRow({
             />
           </Field>
 
+          {isDesigner() && (
+            <DesignerMocksSection
+              npc={npc}
+              facts={facts}
+              onChange={(mockResponses) => onUpdate({ mockResponses })}
+            />
+          )}
+
           <div className="npc-row-actions">
             <button type="button" className="btn-ghost" onClick={onDelete}>
               Delete NPC
             </button>
           </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DesignerMocksSection({
+  npc,
+  facts,
+  onChange,
+}: {
+  npc: NPCDefinition;
+  facts: Fact[];
+  onChange: (mocks: MockResponse[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const count = npc.mockResponses?.length ?? 0;
+  return (
+    <div className="mocks-section">
+      <button
+        type="button"
+        className="mocks-section-toggle"
+        onClick={() => setOpen((o) => !o)}
+      >
+        <span className="mocks-section-icon">🧪</span>
+        <span className="mocks-section-title">Mock responses</span>
+        <span className="mocks-section-count">{count}</span>
+        <span className="mocks-section-chevron">{open ? "▾" : "▸"}</span>
+      </button>
+      {open && (
+        <div className="mocks-section-body">
+          <p className="field-hint">
+            Designer-only. Use these to test level flow without real LLM calls.
+            Toggle &ldquo;Mock&rdquo; in Play mode and the engine returns these
+            canned responses based on keywords in the player&rsquo;s message.
+          </p>
+          <MockResponseList npc={npc} facts={facts} onChange={onChange} />
         </div>
       )}
     </div>

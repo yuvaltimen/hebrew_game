@@ -812,6 +812,80 @@ body,
   cursor: pointer;
 }
 
+/* ---------- Designer mode UI ---------- */
+
+.designer-link {
+  display: inline-block;
+  margin-top: 18px;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-faint);
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+
+.designer-link:hover {
+  color: var(--text-dim);
+  border-color: var(--accent-soft);
+}
+
+.designer-link.active {
+  color: rgb(180, 140, 240);
+  border-color: rgba(180, 140, 240, 0.5);
+  background: rgba(180, 140, 240, 0.08);
+}
+
+.mock-toggle {
+  position: absolute;
+  top: 16px;
+  /* Sit just left of the right ProgressPanel (340px) so it stays in the game area */
+  right: 356px;
+  background: rgba(20, 16, 12, 0.92);
+  border: 1px solid rgba(180, 140, 240, 0.4);
+  color: rgb(180, 140, 240);
+  padding: 8px 14px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  z-index: 13;
+  text-transform: uppercase;
+}
+
+.mock-toggle:hover {
+  background: rgba(180, 140, 240, 0.12);
+}
+
+.mock-toggle.active {
+  background: rgba(180, 140, 240, 0.22);
+  border-color: rgb(180, 140, 240);
+  box-shadow: 0 0 16px rgba(180, 140, 240, 0.35);
+}
+
+.chat-mock-banner {
+  grid-column: 1 / 3;
+  background: rgba(180, 140, 240, 0.18);
+  border-bottom: 1px solid rgba(180, 140, 240, 0.4);
+  color: rgb(220, 190, 255);
+  padding: 8px 18px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.chat-panel-mock .chat-header {
+  border-top: 1px solid var(--border);
+}
+
 /* ---------- Exit button (in-play) ---------- */
 
 .exit-btn {
@@ -1334,4 +1408,146 @@ body,
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+/* ---------- Mock responses (designer-only) ---------- */
+
+.mocks-section {
+  border: 1px solid rgba(180, 140, 240, 0.35);
+  border-radius: 6px;
+  background: rgba(180, 140, 240, 0.04);
+  overflow: hidden;
+}
+
+.mocks-section-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: transparent;
+  border: none;
+  color: rgb(220, 190, 255);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.mocks-section-toggle:hover {
+  background: rgba(180, 140, 240, 0.08);
+}
+
+.mocks-section-icon {
+  font-size: 14px;
+}
+
+.mocks-section-title {
+  flex: 1;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.mocks-section-count {
+  background: rgba(180, 140, 240, 0.18);
+  border: 1px solid rgba(180, 140, 240, 0.4);
+  padding: 2px 7px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mocks-section-chevron {
+  color: rgba(220, 190, 255, 0.7);
+  font-size: 11px;
+}
+
+.mocks-section-body {
+  padding: 10px 12px 12px;
+  border-top: 1px solid rgba(180, 140, 240, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mock-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mock-empty {
+  padding: 8px 0;
+}
+
+.mock-row {
+  background: var(--bg-deep);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mock-row.is-catchall {
+  border-style: dashed;
+  border-color: rgba(180, 140, 240, 0.4);
+}
+
+.mock-row-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.mock-row-index {
+  font-family: monospace;
+  font-size: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  padding: 2px 6px;
+  border-radius: 3px;
+  color: var(--text-faint);
+}
+
+.mock-row-summary {
+  flex: 1;
+  font-style: italic;
+  font-family: monospace;
+  font-size: 11px;
+}
+
+.mock-row-actions-inline {
+  display: flex;
+  gap: 4px;
+}
+
+.btn-tiny {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  padding: 2px 7px;
+  border-radius: 3px;
+  font-size: 11px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.btn-tiny:hover {
+  color: var(--text);
+  border-color: var(--accent-soft);
+}
+
+.btn-tiny-danger:hover {
+  color: #e0734a;
+  border-color: #e0734a;
+}
+
+.mock-row-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }

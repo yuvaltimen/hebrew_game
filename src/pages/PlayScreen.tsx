@@ -4,6 +4,7 @@ import { ChatPanel } from "../components/ChatPanel";
 import { ProgressPanel } from "../components/ProgressPanel";
 import { WinScreen } from "../components/WinScreen";
 import { getLevel } from "../api/levels";
+import { isDesigner } from "../api/designer";
 import {
   appendPlayerMessage,
   applyNPCResponse,
@@ -64,6 +65,16 @@ export function PlayScreen({ levelId, onExit }: Props) {
   return <PlayInner level={level} onExit={onExit} />;
 }
 
+const MOCK_MODE_KEY = "mockModeEnabled";
+
+function readStoredMockMode(): boolean {
+  try {
+    return localStorage.getItem(MOCK_MODE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 function PlayInner({
   level,
   onExit,
@@ -74,6 +85,25 @@ function PlayInner({
   const [state, setState] = useState<GameRuntimeState>(() => initialState(level));
   const [highlightedNpc, setHighlightedNpc] = useState<string | null>(null);
   const [chatLoading, setChatLoading] = useState(false);
+  // Mock mode is gated on the curator being authenticated as designer. Even
+  // if a student flipped this flag, the server rejects mock requests without
+  // a valid X-Designer-Token. Initial value: persisted setting AND auth check.
+  const designer = isDesigner();
+  const [mockMode, setMockMode] = useState<boolean>(
+    () => designer && readStoredMockMode(),
+  );
+
+  const toggleMock = useCallback(() => {
+    setMockMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(MOCK_MODE_KEY, next ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }, []);
 
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -170,6 +200,7 @@ function PlayInner({
           history: withPlayer.chats[npcId],
           npcState: withPlayer.npcs[npcId],
           knownFacts: withPlayer.knownFacts,
+          mock: mockMode,
         });
         setState((s) => applyNPCResponse(s, level, npcId, action));
       } catch (err) {
@@ -193,7 +224,7 @@ function PlayInner({
         setChatLoading(false);
       }
     },
-    [level],
+    [level, mockMode],
   );
 
   const handleClose = useCallback(() => {
@@ -209,6 +240,20 @@ function PlayInner({
       <button className="exit-btn" type="button" onClick={onExit}>
         ← Levels
       </button>
+      {designer && (
+        <button
+          type="button"
+          className={`mock-toggle ${mockMode ? "active" : ""}`}
+          onClick={toggleMock}
+          title={
+            mockMode
+              ? "Mock responses ON — chat replies come from level data, no LLM call"
+              : "Mock responses OFF — using real Claude"
+          }
+        >
+          🧪 Mock {mockMode ? "ON" : "OFF"}
+        </button>
+      )}
       <div className="play-stage">
         <GameView level={level} state={state} highlightedNpc={highlightedNpc} />
       </div>
@@ -221,6 +266,7 @@ function PlayInner({
           loading={chatLoading}
           onSend={handleSend}
           onClose={handleClose}
+          mockMode={mockMode}
         />
       )}
       {state.status === "won" && <WinScreen level={level} onReset={handleReset} />}

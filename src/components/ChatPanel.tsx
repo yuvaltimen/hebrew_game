@@ -9,9 +9,21 @@ interface Props {
   loading: boolean;
   onSend: (msg: string) => void;
   onClose: () => void;
+  // True when the curator has Mock-mode toggled. Replies come from canned
+  // level data, not the LLM. Visually flagged in the panel so the curator
+  // never confuses the two.
+  mockMode?: boolean;
 }
 
-export function ChatPanel({ level, state, npcId, loading, onSend, onClose }: Props) {
+export function ChatPanel({
+  level,
+  state,
+  npcId,
+  loading,
+  onSend,
+  onClose,
+  mockMode,
+}: Props) {
   const npc = level.npcs.find((n) => n.id === npcId);
   const npcState = state.npcs[npcId];
   const history = state.chats[npcId] ?? [];
@@ -45,7 +57,15 @@ export function ChatPanel({ level, state, npcId, loading, onSend, onClose }: Pro
 
   return (
     <div className="chat-overlay" onClick={onClose}>
-      <div className="chat-panel" onClick={(e) => e.stopPropagation()}>
+      <div
+        className={`chat-panel ${mockMode ? "chat-panel-mock" : ""}`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {mockMode && (
+          <div className="chat-mock-banner">
+            🧪 Mock mode — responses come from level data, no LLM call
+          </div>
+        )}
         <div className="chat-header">
           <div className="chat-portrait">
             <NPCPortrait npc={npc} mood={npcState.mood} speaking={loading} />

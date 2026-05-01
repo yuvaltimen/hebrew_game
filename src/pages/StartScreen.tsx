@@ -1,6 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { LevelDefinition } from "../types";
 import { deleteLevel } from "../api/levels";
+import {
+  authenticateDesigner,
+  clearDesignerToken,
+  isDesigner,
+} from "../api/designer";
 
 interface Props {
   levels: LevelDefinition[];
@@ -12,6 +17,14 @@ interface Props {
 
 export function StartScreen({ levels, onPlay, onEdit, onNew, onRefresh }: Props) {
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [designer, setDesigner] = useState(isDesigner());
+
+  // Re-check on focus in case the curator authenticated in another tab.
+  useEffect(() => {
+    const check = () => setDesigner(isDesigner());
+    window.addEventListener("focus", check);
+    return () => window.removeEventListener("focus", check);
+  }, []);
 
   const handleDelete = async (id: string) => {
     if (!confirm(`Delete level "${id}"? This cannot be undone.`)) return;
@@ -26,6 +39,26 @@ export function StartScreen({ levels, onPlay, onEdit, onNew, onRefresh }: Props)
     }
   };
 
+  const handleDesignerAccess = async () => {
+    if (designer) {
+      // Already authenticated — offer to log out instead.
+      if (confirm("Sign out of Designer Mode?")) {
+        clearDesignerToken();
+        setDesigner(false);
+      }
+      return;
+    }
+    const token = prompt("Designer token:");
+    if (!token) return;
+    const ok = await authenticateDesigner(token.trim());
+    if (ok) {
+      setDesigner(true);
+      alert("Designer mode enabled. Mock-mode toggle and Mock Responses editor are now available.");
+    } else {
+      alert("Invalid token.");
+    }
+  };
+
   return (
     <div className="start-screen">
       <header className="start-header">
@@ -33,6 +66,13 @@ export function StartScreen({ levels, onPlay, onEdit, onNew, onRefresh }: Props)
         <p className="start-tagline">
           Walk up to people. Talk in Hebrew. Get things done.
         </p>
+        <button
+          type="button"
+          className={`designer-link ${designer ? "active" : ""}`}
+          onClick={handleDesignerAccess}
+        >
+          {designer ? "🧪 Designer mode active — click to sign out" : "Designer access"}
+        </button>
       </header>
 
       <section className="level-list">

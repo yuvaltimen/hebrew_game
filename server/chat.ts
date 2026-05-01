@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { getLevel } from "./levels.js";
 import { buildSystemPrompt } from "./personas.js";
+import { buildMockResponse } from "./mocks.js";
 import type {
   ChatMessage,
   ChatRequest,
@@ -27,6 +28,13 @@ export async function handleChat(req: ChatRequest): Promise<NPCActionResponse> {
   if (!level) throw new Error(`Unknown level: ${req.levelId}`);
   const npc = level.npcs.find((n) => n.id === req.npcId);
   if (!npc) throw new Error(`Unknown NPC: ${req.npcId}`);
+
+  // Mock-mode shortcut for level designers — no LLM call. The /api/chat
+  // route enforces that mock=true is only honored when accompanied by a
+  // valid designer token, so students cannot reach this branch.
+  if (req.mock) {
+    return buildMockResponse(npc, req.message);
+  }
 
   // System prompt is fully derived from archetype/disposition/facts (see
   // server/personas.ts). Stable per (level, npc) — caches well.
