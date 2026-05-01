@@ -164,16 +164,20 @@ function PlayInner({
 
     const setKey = (e: KeyboardEvent, down: boolean) => {
       if (isEditableTarget(e)) return;
-      const k = e.key.toLowerCase();
-      if (k === "w" || k === "arrowup") inputRef.current.up = down;
-      else if (k === "s" || k === "arrowdown") inputRef.current.down = down;
-      else if (k === "a" || k === "arrowleft") inputRef.current.left = down;
-      else if (k === "d" || k === "arrowright") inputRef.current.right = down;
+      // Match by physical key position (e.code), not produced character (e.key).
+      // e.key depends on the user's keyboard layout — AZERTY users see 'z' at
+      // the W position, Hebrew-layout users see 'ש' at A, Dvorak users see
+      // entirely different letters. e.code is layout-independent.
+      const c = e.code;
+      if (c === "KeyW" || c === "ArrowUp") inputRef.current.up = down;
+      else if (c === "KeyS" || c === "ArrowDown") inputRef.current.down = down;
+      else if (c === "KeyA" || c === "ArrowLeft") inputRef.current.left = down;
+      else if (c === "KeyD" || c === "ArrowRight") inputRef.current.right = down;
       else return;
       e.preventDefault();
     };
     const onDown = (e: KeyboardEvent) => {
-      if (e.key === " " && !stateRef.current.activeChat && !isEditableTarget(e)) {
+      if (e.code === "Space" && !stateRef.current.activeChat && !isEditableTarget(e)) {
         const cur = stateRef.current;
         const id = nearestInteractable(cur, level);
         if (id) {

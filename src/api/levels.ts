@@ -2,15 +2,31 @@ import type { LevelDefinition } from "../types";
 
 export async function listLevels(): Promise<LevelDefinition[]> {
   const res = await fetch("/api/levels");
-  if (!res.ok) throw new Error(`list failed: ${res.status}`);
+  if (!res.ok) throw new Error(`list failed: ${res.status} ${await readErr(res)}`);
   const json = (await res.json()) as { levels: LevelDefinition[] };
   return json.levels;
 }
 
 export async function getLevel(id: string): Promise<LevelDefinition> {
   const res = await fetch(`/api/levels/${encodeURIComponent(id)}`);
-  if (!res.ok) throw new Error(`get failed: ${res.status}`);
+  if (!res.ok) throw new Error(`get failed: ${res.status} ${await readErr(res)}`);
   return (await res.json()) as LevelDefinition;
+}
+
+// Pull the server's JSON `{ error: "..." }` body if present, falling back to
+// raw text. Surfacing this in thrown errors makes prod debugging tractable.
+async function readErr(res: Response): Promise<string> {
+  try {
+    const body = await res.clone().json();
+    if (body && typeof body.error === "string") return body.error;
+  } catch {
+    /* fall through */
+  }
+  try {
+    return await res.text();
+  } catch {
+    return "";
+  }
 }
 
 export async function createLevel(level: LevelDefinition): Promise<void> {
