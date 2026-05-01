@@ -56,9 +56,9 @@ export function StartScreen({ levels, onPlay, onEdit, onNew, onRefresh }: Props)
   return (
     <div className="start-screen">
       <header className="start-header">
-        <h1>Hebrew Scenes</h1>
+        <h1>‏השכונה</h1>
         <p className="start-tagline">
-          Walk up to people. Talk in Hebrew. Get things done.
+          Practice your ‏עברית in real world scenarios - online!
         </p>
 
         <div className="player-name-row">
@@ -94,6 +94,13 @@ export function StartScreen({ levels, onPlay, onEdit, onNew, onRefresh }: Props)
             const entityCount = level.entities.length;
             return (
               <article key={level.id} className="level-card">
+                <div className="level-card-difficulty-row">
+                  <span
+                    className={`level-card-chip difficulty-chip difficulty-${level.difficulty ?? "intermediate"}`}
+                  >
+                    {level.difficulty ?? "intermediate"}
+                  </span>
+                </div>
                 <header className="level-card-header">
                   <h3 dir="rtl">{level.title_he}</h3>
                   <span className="level-card-en">{level.title_en}</span>

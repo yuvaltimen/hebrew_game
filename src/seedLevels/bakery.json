@@ -1,6 +1,7 @@
 {
   "id": "bakery",
   "version": 2,
+  "difficulty": "beginner",
   "title_he": "במאפייה",
   "title_en": "At the Bakery",
   "objective_he": "קנה לחם בשביל סבתא.",

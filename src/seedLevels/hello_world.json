@@ -1,6 +1,7 @@
 {
   "id": "hello_world",
   "version": 2,
+  "difficulty": "beginner",
   "title_he": "שלום עולם",
   "title_en": "Hello World",
   "objective_he": "תן לדודו את המפתח שעל הרצפה.",

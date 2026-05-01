@@ -1029,6 +1029,9 @@ body,
   flex-wrap: wrap;
   margin-top: 4px;
 }
+.level-card-meta {
+  justify-content: center;
+}
 .level-card-chip {
   font-size: 10px;
   letter-spacing: 0.5px;
@@ -1681,6 +1684,32 @@ body,
 }
 
 /* Scene form */
+/* Difficulty chip — sits above the title in its own centered row */
+.level-card-difficulty-row {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+.difficulty-chip {
+  font-weight: 700;
+  align-self: center;
+}
+.difficulty-beginner {
+  background: rgba(127, 200, 127, 0.15);
+  color: #9bd99b;
+  border-color: rgba(127, 200, 127, 0.4);
+}
+.difficulty-intermediate {
+  background: rgba(212, 181, 74, 0.15);
+  color: #e0c46a;
+  border-color: rgba(212, 181, 74, 0.4);
+}
+.difficulty-advanced {
+  background: rgba(212, 122, 74, 0.15);
+  color: #e89370;
+  border-color: rgba(212, 122, 74, 0.4);
+}
+
 /* Map size row in Tools */
 .map-size-row {
   display: flex;

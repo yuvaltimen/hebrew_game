@@ -1,4 +1,4 @@
-import type { SceneDefinition } from "../../types";
+import { DIFFICULTIES, type Difficulty, type SceneDefinition } from "../../types";
 
 interface Props {
   scene: SceneDefinition;
@@ -19,6 +19,22 @@ export function SceneForm({ scene, onChange }: Props) {
 
   return (
     <div className="scene-form">
+      <label className="field">
+        <span className="field-label">Difficulty (shown to students)</span>
+        <select
+          value={scene.difficulty ?? "intermediate"}
+          onChange={(e) =>
+            onChange({ difficulty: e.target.value as Difficulty })
+          }
+        >
+          {DIFFICULTIES.map((d) => (
+            <option key={d} value={d}>
+              {d}
+            </option>
+          ))}
+        </select>
+      </label>
+
       <label className="field">
         <span className="field-label">Hebrew objective</span>
         <input

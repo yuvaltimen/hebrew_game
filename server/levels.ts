@@ -8,7 +8,6 @@
 // redeploys: once it's in the table, the seed never overwrites it.
 
 import type { Entity, NPCEntity, SceneDefinition } from "../src/types.js";
-import { COURTYARD_SEED } from "../src/seedLevels/courtyard.js";
 import helloWorldSeed from "../src/seedLevels/hello_world.json" with { type: "json" };
 import bakerySeed from "../src/seedLevels/bakery.json" with { type: "json" };
 import shabbatDinnerSeed from "../src/seedLevels/shabbat_dinner.json" with { type: "json" };
@@ -23,7 +22,6 @@ const SEEDS: SceneDefinition[] = [
   helloWorldSeed as unknown as SceneDefinition,
   bakerySeed as unknown as SceneDefinition,
   shabbatDinnerSeed as unknown as SceneDefinition,
-  COURTYARD_SEED,
 ];
 
 export async function seedIfMissing(): Promise<void> {

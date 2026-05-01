@@ -170,9 +170,16 @@ export interface Trigger {
 
 // ---- Scene definition ----
 
+export type Difficulty = "beginner" | "intermediate" | "advanced";
+export const DIFFICULTIES: Difficulty[] = ["beginner", "intermediate", "advanced"];
+
 export interface SceneDefinition {
   id: string;
   version: 2;
+  // Curator-set difficulty label, surfaced as a chip on the start screen.
+  // Optional for backwards-compatibility with rows that predate this field;
+  // the UI defaults to "intermediate" when absent.
+  difficulty?: Difficulty;
 
   title_he: string;
   title_en: string;

@@ -1,6 +1,7 @@
 {
   "id": "shabbat_dinner",
   "version": 2,
+  "difficulty": "advanced",
   "title_he": "ארוחת שבת בבית",
   "title_en": "Shabbat Dinner at Home",
   "objective_he": "תשכנע מישהו ליד השולחן לשנות את עמדתו על ביבי.",
