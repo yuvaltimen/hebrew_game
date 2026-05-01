@@ -17,7 +17,32 @@ export type Mood =
   | "surprised"
   | "thinking";
 
-export type TileType = "stone" | "grass" | "wall" | "path" | "water";
+export type TileType =
+  | "stone"
+  | "grass"
+  | "wall"
+  | "path"
+  | "water"
+  | "sand"
+  | "sidewalk"
+  | "street"
+  | "table"
+  | "chair"
+  | "desk";
+
+// Tiles that block player and NPC movement. The renderer + movement engine +
+// editor validation all consult this single source of truth so a curator who
+// later adds a new blocking tile only updates one list.
+export const BLOCKING_TILES = new Set<TileType>([
+  "wall",
+  "water",
+  "table",
+  "desk",
+]);
+
+export function isBlockingTile(t: TileType): boolean {
+  return BLOCKING_TILES.has(t);
+}
 
 export interface Vec2 {
   x: number;
@@ -306,7 +331,19 @@ export const DISPOSITIONS: NPCDisposition[] = [
   "jovial",
 ];
 
-export const TILE_TYPES: TileType[] = ["stone", "grass", "wall", "path", "water"];
+export const TILE_TYPES: TileType[] = [
+  "stone",
+  "grass",
+  "path",
+  "water",
+  "sand",
+  "sidewalk",
+  "street",
+  "wall",
+  "table",
+  "chair",
+  "desk",
+];
 
 export const ENTITY_KINDS: EntityKind[] = [
   "npc",

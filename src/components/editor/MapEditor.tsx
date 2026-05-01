@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import type {
-  NPCEntity,
-  ObjectEntity,
-  SceneDefinition,
-  TileType,
+import {
+  isBlockingTile,
+  type NPCEntity,
+  type ObjectEntity,
+  type SceneDefinition,
+  type TileType,
 } from "../../types";
 
 const TILE = 32;
@@ -14,6 +15,12 @@ const TILE_COLOR: Record<TileType, string> = {
   wall: "#1a1612",
   path: "#5a5048",
   water: "#2a4458",
+  sand: "#c2a96a",
+  sidewalk: "#6a6a68",
+  street: "#2e2e30",
+  table: "#6e4e30",
+  chair: "#855a35",
+  desk: "#4a3520",
 };
 
 const TILE_HIGHLIGHT: Record<TileType, string> = {
@@ -22,7 +29,15 @@ const TILE_HIGHLIGHT: Record<TileType, string> = {
   wall: "#0e0a08",
   path: "#6a6058",
   water: "#3a5468",
+  sand: "#d2b97a",
+  sidewalk: "#7a7a78",
+  street: "#3a3a3c",
+  table: "#7e5e3e",
+  chair: "#956a45",
+  desk: "#5a4530",
 };
+
+const CHECKERED: Set<TileType> = new Set(["stone", "grass", "path", "sand", "sidewalk"]);
 
 export type EditorTool =
   | { kind: "paint"; tile: TileType }
@@ -73,12 +88,10 @@ export function MapEditor({
     if (tool.kind === "paint") {
       onTileChange(x, y, tool.tile);
     } else if (tool.kind === "spawn") {
-      const t = scene.tiles[y][x];
-      if (t === "wall" || t === "water") return;
+      if (isBlockingTile(scene.tiles[y][x])) return;
       onSpawnChange(x, y);
     } else if (tool.kind === "place_entity") {
-      const t = scene.tiles[y][x];
-      if (t === "wall" || t === "water") return;
+      if (isBlockingTile(scene.tiles[y][x])) return;
       onEntityPlace(tool.entityId, x, y);
       onToolChange({ kind: "paint", tile: "stone" });
     }
@@ -132,9 +145,14 @@ function draw(
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const t = scene.tiles[y][x];
-      const useHighlight = (t === "stone" || t === "grass") && (x + y) % 2 === 0;
+      const useHighlight = CHECKERED.has(t) && (x + y) % 2 === 0;
       ctx.fillStyle = useHighlight ? TILE_HIGHLIGHT[t] : TILE_COLOR[t];
       ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+      if (t === "table" || t === "desk" || t === "chair") {
+        ctx.strokeStyle = "rgba(0, 0, 0, 0.45)";
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(x * TILE + 2, y * TILE + 2, TILE - 4, TILE - 4);
+      }
     }
   }
 

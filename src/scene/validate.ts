@@ -7,17 +7,19 @@
 // client. But surfacing the same errors client-side is a much better UX than
 // "create failed: 400 invalid level.spawn.x".
 
-import type {
-  Entity,
-  NPCEntity,
-  ObjectEntity,
-  SceneDefinition,
-  TileType,
-  Trigger,
+import {
+  isBlockingTile,
+  TILE_TYPES,
+  type Entity,
+  type NPCEntity,
+  type ObjectEntity,
+  type SceneDefinition,
+  type TileType,
+  type Trigger,
 } from "../types";
 
 const VALID_ID = /^[a-z0-9_-]+$/i;
-const VALID_TILES: TileType[] = ["stone", "grass", "wall", "path", "water"];
+const VALID_TILES: TileType[] = TILE_TYPES;
 const VALID_ARCHETYPES = ["secret_holder", "secret_recipient", "helper", "bystander"];
 const VALID_DISPOSITIONS = ["warm", "reserved", "suspicious", "jovial"];
 const VALID_MOODS = ["neutral", "happy", "suspicious", "annoyed", "surprised", "thinking"];
@@ -114,7 +116,7 @@ export function validateScene(scene: unknown): ValidationResult {
         errors.push(`spawn (${sp.x},${sp.y}) is outside the ${w}×${h} map.`);
       } else {
         const tile = (s.tiles as TileType[][])[sp.y]?.[sp.x];
-        if (tile === "wall" || tile === "water") {
+        if (tile && isBlockingTile(tile)) {
           errors.push(`spawn at (${sp.x},${sp.y}) is on a ${tile} tile — the player would be stuck.`);
         }
       }
@@ -347,7 +349,7 @@ function validateNPC(
       errors.push(`NPC ${npc.id} position (${x},${y}) is outside map bounds (${w}×${h}).`);
     } else if (tiles) {
       const t = tiles[y]?.[x];
-      if (t === "wall" || t === "water") {
+      if (t && isBlockingTile(t)) {
         errors.push(`NPC ${npc.id} placed on a ${t} tile (${x},${y}) — the player can never reach them.`);
       }
     }
@@ -401,7 +403,7 @@ function validateObject(
         errors.push(`Object ${obj.id} placed at (${pos.x},${pos.y}) which is outside the ${w}×${h} map.`);
       } else if (tiles) {
         const t = tiles[pos.y]?.[pos.x];
-        if (t === "wall" || t === "water") {
+        if (t && isBlockingTile(t)) {
           errors.push(`Object ${obj.id} placed on a ${t} tile (${pos.x},${pos.y}) — unreachable.`);
         }
       }

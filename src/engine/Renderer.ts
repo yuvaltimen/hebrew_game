@@ -3,24 +3,44 @@ import type {
   ObjectEntity,
   SceneDefinition,
   SceneRuntimeState,
+  TileType,
 } from "../types";
 import { TILE_SIZE, npcs, objects } from "./GameEngine";
 
-const TILE_COLORS = {
+// Base + alternating-checker color per tile. The checker is only applied to
+// natural-ground tiles (stone, grass, path, sand, sidewalk) so they don't
+// look flat. Furniture / walls / streets render solid.
+const TILE_COLORS: Record<TileType, string> = {
   stone: "#3a3530",
   grass: "#3d5a3d",
   wall: "#1a1612",
   path: "#5a5048",
   water: "#2a4458",
+  sand: "#c2a96a",
+  sidewalk: "#6a6a68",
+  street: "#2e2e30",
+  table: "#6e4e30",
+  chair: "#855a35",
+  desk: "#4a3520",
 };
 
-const TILE_HIGHLIGHTS = {
+const TILE_HIGHLIGHTS: Record<TileType, string> = {
   stone: "#4a443e",
   grass: "#4d6a4d",
   wall: "#0e0a08",
   path: "#6a6058",
   water: "#3a5468",
+  sand: "#d2b97a",
+  sidewalk: "#7a7a78",
+  street: "#3a3a3c",
+  table: "#7e5e3e",
+  chair: "#956a45",
+  desk: "#5a4530",
 };
+
+// Tiles that get the alternating checkerboard treatment. Solid tiles (walls,
+// water, street, furniture) just use the base color.
+const CHECKERED: Set<TileType> = new Set(["stone", "grass", "path", "sand", "sidewalk"]);
 
 export function render(
   ctx: CanvasRenderingContext2D,
@@ -37,8 +57,7 @@ export function render(
   for (let y = 0; y < scene.tiles.length; y++) {
     for (let x = 0; x < scene.tiles[y].length; x++) {
       const t = scene.tiles[y][x];
-      const useHighlight =
-        (t === "stone" || t === "grass") && (x + y) % 2 === 0;
+      const useHighlight = CHECKERED.has(t) && (x + y) % 2 === 0;
       ctx.fillStyle = useHighlight ? TILE_HIGHLIGHTS[t] : TILE_COLORS[t];
       ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
 
@@ -52,6 +71,27 @@ export function render(
           TILE_SIZE - 12,
           TILE_SIZE - 12,
         );
+      } else if (t === "table" || t === "desk" || t === "chair") {
+        // Inset rim so furniture reads as a discrete object, not just a
+        // recolored floor cell.
+        ctx.strokeStyle = "rgba(0, 0, 0, 0.45)";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(
+          x * TILE_SIZE + 2,
+          y * TILE_SIZE + 2,
+          TILE_SIZE - 4,
+          TILE_SIZE - 4,
+        );
+      } else if (t === "street") {
+        // Single dashed lane line in the middle of the tile.
+        ctx.strokeStyle = "rgba(255, 220, 130, 0.55)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(x * TILE_SIZE + TILE_SIZE / 2, y * TILE_SIZE);
+        ctx.lineTo(x * TILE_SIZE + TILE_SIZE / 2, y * TILE_SIZE + TILE_SIZE);
+        ctx.stroke();
+        ctx.setLineDash([]);
       }
     }
   }

@@ -1,4 +1,4 @@
-import type { SceneDefinition, SceneRuntimeState, Vec2 } from "../types";
+import { isBlockingTile, type SceneDefinition, type SceneRuntimeState, type Vec2 } from "../types";
 import { TILE_SIZE, npcs, objects } from "./GameEngine";
 
 const PLAYER_RADIUS = 14;
@@ -16,8 +16,7 @@ export function tileAt(scene: SceneDefinition, x: number, y: number) {
 }
 
 function isBlocked(scene: SceneDefinition, x: number, y: number): boolean {
-  const tile = tileAt(scene, x, y);
-  return tile === "wall" || tile === "water";
+  return isBlockingTile(tileAt(scene, x, y));
 }
 
 function collidesWithTiles(scene: SceneDefinition, p: Vec2): boolean {

@@ -5,12 +5,13 @@ import { ConceptList } from "../components/editor/ConceptList";
 import { TriggerList } from "../components/editor/TriggerList";
 import { SceneForm } from "../components/editor/SceneForm";
 import { createLevel, getLevel, updateLevel } from "../api/levels";
-import type {
-  Concept,
-  Entity,
-  SceneDefinition,
-  TileType,
-  Trigger,
+import {
+  TILE_TYPES,
+  type Concept,
+  type Entity,
+  type SceneDefinition,
+  type TileType,
+  type Trigger,
 } from "../types";
 
 interface Props {
@@ -293,7 +294,7 @@ export function Editor({ levelId, existingIds, onSaved, onExit, onPlayTest }: Pr
         <aside className="editor-panel">
           <Section title="Tools">
             <div className="brush-row">
-              {(["stone", "grass", "wall", "water"] as TileType[]).map((t) => (
+              {TILE_TYPES.map((t) => (
                 <button
                   key={t}
                   type="button"
@@ -301,6 +302,7 @@ export function Editor({ levelId, existingIds, onSaved, onExit, onPlayTest }: Pr
                     tool.kind === "paint" && tool.tile === t ? "active" : ""
                   } brush-${t}`}
                   onClick={() => setTool({ kind: "paint", tile: t })}
+                  title={t}
                 >
                   {t}
                 </button>
