@@ -26,8 +26,10 @@ export function ExportScreen({ scene, state, onPlayAgain, onExit }: Props) {
       <div className="export-card">
         <header className="export-header">
           <span className="export-eyebrow">Session complete</span>
-          <h1>{scene.title_en}</h1>
-          <p className="export-objective">{scene.objective_en}</p>
+          <h1 dir="rtl">{scene.title_he}</h1>
+          <p className="export-title-en">{scene.title_en}</p>
+          <p className="export-objective" dir="rtl">{scene.objective_he}</p>
+          <p className="export-objective-en">{scene.objective_en}</p>
         </header>
 
         <section className="export-summary">

@@ -76,6 +76,62 @@ export function Editor({ levelId, existingIds, onSaved, onExit, onPlayTest }: Pr
     setDirty(true);
   }, []);
 
+  const handleResize = useCallback((newW: number, newH: number) => {
+    setDraft((d) => {
+      if (!d) return d;
+      const w = d.tiles[0]?.length ?? 0;
+      const h = d.tiles.length;
+      if (w === newW && h === newH) return d;
+      const tiles: TileType[][] = Array.from({ length: newH }, (_, y) =>
+        Array.from({ length: newW }, (_, x) => {
+          // Preserve existing tile if in the previous bounds.
+          if (y < h && x < (d.tiles[y]?.length ?? 0)) return d.tiles[y][x];
+          // New cells become wall on the perimeter, stone interior.
+          return x === 0 || y === 0 || x === newW - 1 || y === newH - 1
+            ? "wall"
+            : "stone";
+        }),
+      );
+      // Pin the original perimeter so old "edges" don't become floor when growing.
+      // (Only enforced when growing — shrinking trims them away anyway.)
+      if (newW > w || newH > h) {
+        for (let y = 0; y < newH; y++) {
+          for (let x = 0; x < newW; x++) {
+            if (x === 0 || y === 0 || x === newW - 1 || y === newH - 1) {
+              tiles[y][x] = "wall";
+            }
+          }
+        }
+      }
+      const clampX = (n: number) => Math.max(1, Math.min(newW - 2, n));
+      const clampY = (n: number) => Math.max(1, Math.min(newH - 2, n));
+      const spawn = { x: clampX(d.spawn.x), y: clampY(d.spawn.y) };
+      const entities = d.entities.map((e) => {
+        if (e.kind === "npc") {
+          return {
+            ...e,
+            position: { x: clampX(e.position.x), y: clampY(e.position.y) },
+          };
+        }
+        if (e.kind === "object" && e.initial_location.kind === "tile") {
+          return {
+            ...e,
+            initial_location: {
+              kind: "tile" as const,
+              pos: {
+                x: clampX(e.initial_location.pos.x),
+                y: clampY(e.initial_location.pos.y),
+              },
+            },
+          };
+        }
+        return e;
+      });
+      return { ...d, tiles, spawn, entities };
+    });
+    setDirty(true);
+  }, []);
+
   const handleEntityPlace = useCallback(
     (entityId: string, x: number, y: number) => {
       setDraft((d) => {
@@ -263,6 +319,11 @@ export function Editor({ levelId, existingIds, onSaved, onExit, onPlayTest }: Pr
               {tool.kind === "place_entity" &&
                 `Click the map to position ${tool.entityId}, or click a brush to cancel.`}
             </p>
+            <MapSizeControls
+              width={draft.tiles[0]?.length ?? 0}
+              height={draft.tiles.length}
+              onResize={handleResize}
+            />
           </Section>
 
           <Section title="Scene">
@@ -312,6 +373,80 @@ function Section({
       <div className="editor-section-body">{children}</div>
     </section>
   );
+}
+
+const MIN_DIM = 6;
+const MAX_DIM = 50;
+
+function MapSizeControls({
+  width,
+  height,
+  onResize,
+}: {
+  width: number;
+  height: number;
+  onResize: (w: number, h: number) => void;
+}) {
+  const [w, setW] = useState(String(width));
+  const [h, setH] = useState(String(height));
+
+  // If a resize happens elsewhere (or initial load), sync local drafts.
+  useEffect(() => setW(String(width)), [width]);
+  useEffect(() => setH(String(height)), [height]);
+
+  const commit = () => {
+    const nw = clamp(parseInt(w, 10), MIN_DIM, MAX_DIM);
+    const nh = clamp(parseInt(h, 10), MIN_DIM, MAX_DIM);
+    setW(String(nw));
+    setH(String(nh));
+    if (nw !== width || nh !== height) onResize(nw, nh);
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      (e.target as HTMLInputElement).blur();
+    }
+  };
+
+  return (
+    <div className="map-size-row">
+      <span className="field-label">Map size</span>
+      <div className="map-size-inputs">
+        <input
+          type="number"
+          min={MIN_DIM}
+          max={MAX_DIM}
+          value={w}
+          onChange={(e) => setW(e.target.value)}
+          onBlur={commit}
+          onKeyDown={onKeyDown}
+          aria-label="Width"
+        />
+        <span className="map-size-x">×</span>
+        <input
+          type="number"
+          min={MIN_DIM}
+          max={MAX_DIM}
+          value={h}
+          onChange={(e) => setH(e.target.value)}
+          onBlur={commit}
+          onKeyDown={onKeyDown}
+          aria-label="Height"
+        />
+        <span className="map-size-unit">tiles</span>
+      </div>
+      <p className="field-hint">
+        Resizing pads new tiles as walls/stone and clamps any spawn or entity
+        position that ends up outside the new bounds. Press Enter or click
+        away to apply.
+      </p>
+    </div>
+  );
+}
+
+function clamp(n: number, min: number, max: number): number {
+  if (Number.isNaN(n)) return min;
+  return Math.max(min, Math.min(max, n));
 }
 
 function blankScene(existingIds: string[]): SceneDefinition {
