@@ -19,10 +19,16 @@ export function renderMarkdown(exp: SessionExport): string {
   lines.push(`**Date:** ${formatDate(session.started_at)}`);
   lines.push(`**Duration:** ${formatDuration(session.duration_seconds)}`);
   lines.push(`**Objective:** ${scene.objective_en}`);
-  if (session.used_mock_mode) {
+  lines.push(`**Reply source:** ${describeReplySource(session)}`);
+  if (session.used_mock_mode && !session.used_real_llm) {
     lines.push("");
     lines.push(
-      `> ⚠️ **Mock mode was active during this session.** Some or all NPC replies came from canned curator-authored data, not the LLM.`,
+      `> ⚠️ **Every reply in this session came from canned curator-authored data, not the LLM.** Treat the conversation as a flow check, not an authentic Hebrew interaction.`,
+    );
+  } else if (session.used_mock_mode && session.used_real_llm) {
+    lines.push("");
+    lines.push(
+      `> ℹ️ **This session is a mix.** Some NPC replies came from mock data; others came from the LLM. Per-turn mock status is in the JSON export under \`session.events[].data.mock\`.`,
     );
   }
 
@@ -160,6 +166,16 @@ function labelEntity(e: Entity | undefined, fallback: string): string {
   if ("name_en" in e && e.name_en) return e.name_en;
   if ("name_he" in e && e.name_he) return e.name_he;
   return fallback;
+}
+
+function describeReplySource(session: SessionExport["session"]): string {
+  if (session.used_real_llm && session.used_mock_mode) {
+    return "Mixed — some replies were canned (mock), others from the LLM";
+  }
+  if (session.used_real_llm) {
+    return "All replies came from the LLM";
+  }
+  return "All replies were canned (mock mode — no LLM call)";
 }
 
 function formatDate(iso: string): string {

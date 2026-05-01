@@ -262,6 +262,17 @@ function PlayInner({
   }, [scene, playerName]);
 
   const handleToggleMock = useCallback(() => {
+    const cur = stateRef.current;
+    if (cur.mock_mode_active) {
+      // Going from mock → LLM. Confirm — this costs tokens and is slower.
+      const ok = confirm(
+        "Enable real LLM mode?\n\n" +
+          "NPC replies will come from Claude (real API calls). This uses tokens, takes 2–10 seconds per reply, and the export will show that the LLM was used.\n\n" +
+          "Mock mode (the default) uses curator-authored canned replies — instant, free, and clearly flagged for the teacher.\n\n" +
+          "Continue with the LLM?",
+      );
+      if (!ok) return;
+    }
     setState((s) => setMockMode(s, !s.mock_mode_active));
   }, []);
 
@@ -304,15 +315,15 @@ function PlayInner({
         </button>
         <button
           type="button"
-          className={`mock-toggle ${state.mock_mode_active ? "active" : ""}`}
+          className={`mock-toggle ${state.mock_mode_active ? "is-mock" : "is-llm"}`}
           onClick={handleToggleMock}
           title={
             state.mock_mode_active
-              ? "Mock mode ON — replies come from canned curator data"
-              : "Mock mode OFF — using real model"
+              ? "Mock mode — canned curator replies, no API calls. Click to enable the real LLM."
+              : "LLM mode — real model calls (costs tokens, slower). Click to switch back to mock."
           }
         >
-          🧪 Mock {state.mock_mode_active ? "ON" : "OFF"}
+          {state.mock_mode_active ? "🧪 Mock mode" : "🤖 LLM mode"}
         </button>
         <button type="button" className="btn-ghost" onClick={handleEndSession}>
           End & Export

@@ -54,14 +54,17 @@ export function ChatPanel({
   return (
     <div className="chat-overlay" onClick={onClose}>
       <div
-        className={`chat-panel ${mockMode ? "chat-panel-mock" : ""}`}
+        className={`chat-panel ${mockMode ? "chat-panel-mock" : "chat-panel-llm"}`}
         onClick={(e) => e.stopPropagation()}
       >
-        {mockMode && (
-          <div className="chat-mock-banner">
-            🧪 Mock mode — responses come from level data, no LLM call
-          </div>
-        )}
+        <div
+          className={`chat-mode-banner ${mockMode ? "is-mock" : "is-llm"}`}
+          dir="rtl"
+        >
+          {mockMode
+            ? "🧪 מצב הדגמה — תגובות מוכנות מראש"
+            : "🤖 מצב שיחה אמיתי — Claude משיב בזמן אמת"}
+        </div>
         <div className="chat-header">
           <div className="chat-portrait">
             <NPCPortrait npc={npc} mood={npcState.mood} speaking={loading} />

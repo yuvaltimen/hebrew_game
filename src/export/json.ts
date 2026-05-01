@@ -8,7 +8,12 @@ export interface SessionExport {
     started_at: string;
     ended_at: string;
     duration_seconds: number;
+    // Whether ANY reply was canned (mock). With mock-as-default this is
+    // almost always true, but explicit so the teacher can see at a glance.
     used_mock_mode: boolean;
+    // Whether ANY reply came from the real LLM. False = entire session was
+    // mock-only (no API calls were made).
+    used_real_llm: boolean;
     npcs_met: string[];
     learned_concepts: string[];
     triggers_fired: string[];
@@ -29,6 +34,13 @@ export function buildExport(
   const duration =
     (new Date(endedAt).getTime() - new Date(state.startedAt).getTime()) / 1000;
 
+  // Derive real per-reply usage from the event log — ground truth, not the
+  // transient runtime flag. Each `npc_reply` event records whether that
+  // specific turn was mocked or LLM-driven.
+  const replyEvents = state.events.filter((e) => e.kind === "npc_reply");
+  const usedMock = replyEvents.some((e) => e.data.mock === true);
+  const usedLLM = replyEvents.some((e) => e.data.mock === false);
+
   return {
     schema_version: 2,
     scene,
@@ -37,7 +49,8 @@ export function buildExport(
       started_at: state.startedAt,
       ended_at: endedAt,
       duration_seconds: Math.round(duration),
-      used_mock_mode: state.used_mock_mode,
+      used_mock_mode: usedMock || state.used_mock_mode,
+      used_real_llm: usedLLM,
       npcs_met: state.npcs_met,
       learned_concepts: state.learned_concepts,
       triggers_fired: state.fired_triggers,

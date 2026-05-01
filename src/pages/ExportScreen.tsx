@@ -64,8 +64,14 @@ export function ExportScreen({ scene, state, onPlayAgain, onExit }: Props) {
             value={`${session.vocabulary_used.length} unique tokens`}
           />
           <Row
-            label="Mock mode used?"
-            value={session.used_mock_mode ? "Yes — flagged in the export" : "No"}
+            label="Reply source"
+            value={
+              session.used_real_llm && session.used_mock_mode
+                ? "Mixed (mock + LLM)"
+                : session.used_real_llm
+                  ? "LLM only"
+                  : "Mock only (no LLM call)"
+            }
           />
         </section>
 

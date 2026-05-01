@@ -81,8 +81,10 @@ export function initialState(
     events,
     status: "playing",
     activeChat: null,
-    used_mock_mode: false,
-    mock_mode_active: false,
+    // Mock mode is the default. The player must explicitly opt in to the LLM
+    // (with a confirmation prompt) to make real API calls.
+    used_mock_mode: true,
+    mock_mode_active: true,
     turn: 0,
   };
 }
