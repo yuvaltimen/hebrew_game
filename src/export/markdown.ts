@@ -1,7 +1,6 @@
 import type {
+  Entity,
   NPCEntity,
-  SceneDefinition,
-  SceneRuntimeState,
   SessionEvent,
 } from "../types";
 import type { SessionExport } from "./json";
@@ -12,7 +11,9 @@ export function renderMarkdown(exp: SessionExport): string {
   const { scene, session } = exp;
   const lines: string[] = [];
 
-  lines.push(`# Session: ${scene.title_en} — ${session.player_name || "(no name)"}`);
+  lines.push(
+    `# Session: ${scene.title_en} — ${session.player_name || "(no name)"}`,
+  );
   lines.push("");
   lines.push(`**Date:** ${formatDate(session.started_at)}`);
   lines.push(`**Duration:** ${formatDuration(session.duration_seconds)}`);
@@ -39,27 +40,27 @@ export function renderMarkdown(exp: SessionExport): string {
     }
   }
 
-  // Conversations grouped by NPC. Each message is rendered as its own
-  // blockquote (separated by a blank line) so the back-and-forth reads
-  // cleanly. No translations, no trust scores, no concept annotations —
-  // teachers asked for the raw transcript as it happened.
-  const npcs = scene.entities.filter(
-    (e): e is NPCEntity => e.kind === "npc",
-  );
-  for (const npc of npcs) {
-    const messages = session.chats[npc.id] ?? [];
-    if (messages.length === 0) continue;
+  // ---- Single chronological transcript ----
+  // Walk the event log in order so the teacher sees how the student moved
+  // between NPCs. Conversation, pickups, gives, triggers, first-meets all
+  // appear interleaved exactly as they happened during play.
+  const npcLookup = new Map<string, NPCEntity>();
+  const entityLookup = new Map<string, Entity>();
+  for (const e of scene.entities) {
+    entityLookup.set(e.id, e);
+    if (e.kind === "npc") npcLookup.set(e.id, e);
+  }
+
+  const transcriptLines = session.events
+    .map((ev) => renderEvent(ev, npcLookup, entityLookup, session.player_name))
+    .filter((s): s is string => s !== null);
+
+  if (transcriptLines.length > 0) {
     lines.push("");
-    lines.push(
-      `## Conversation with ${npc.name_en} / ${npc.name_he} (${countTurns(messages)} turns)`,
-    );
-    for (const msg of messages) {
-      const speaker =
-        msg.role === "player"
-          ? session.player_name || "Player"
-          : npc.name_en;
+    lines.push("## Transcript");
+    for (const line of transcriptLines) {
       lines.push("");
-      lines.push(`> **${speaker}:** ${msg.text}`);
+      lines.push(line);
     }
   }
 
@@ -67,23 +68,6 @@ export function renderMarkdown(exp: SessionExport): string {
     lines.push("");
     lines.push("## Vocabulary used by player");
     lines.push(session.vocabulary_used.join(" · "));
-  }
-
-  // Action log (only player actions, not every NPC reply).
-  const actionEvents = session.events.filter(
-    (e) =>
-      e.kind === "object_picked_up" ||
-      e.kind === "object_given" ||
-      e.kind === "trigger_fired" ||
-      e.kind === "session_ended" ||
-      e.kind === "session_started",
-  );
-  if (actionEvents.length > 0) {
-    lines.push("");
-    lines.push("## Event log");
-    for (const e of actionEvents) {
-      lines.push(`- \`${formatTime(e.at)}\` — ${describeEvent(e, scene)}`);
-    }
   }
 
   lines.push("");
@@ -95,41 +79,69 @@ export function renderMarkdown(exp: SessionExport): string {
   return lines.join("\n");
 }
 
-function countTurns(messages: SceneRuntimeState["chats"][string]): number {
-  return messages.filter((m) => m.role === "player").length;
-}
+// Render one event as a single transcript line, or null to skip it (metadata
+// like session_started/ended doesn't belong in the transcript itself).
+function renderEvent(
+  ev: SessionEvent,
+  npcs: Map<string, NPCEntity>,
+  entities: Map<string, Entity>,
+  playerName: string,
+): string | null {
+  const player = playerName || "Player";
 
-function describeEvent(e: SessionEvent, scene: SceneDefinition): string {
-  switch (e.kind) {
+  switch (ev.kind) {
+    case "player_message": {
+      const npcId = String(ev.data.to ?? "");
+      const npcLabel = npcs.get(npcId)?.name_en ?? npcId;
+      const text = String(ev.data.text_he ?? "");
+      return `> **${player} → ${npcLabel}:** ${text}`;
+    }
+    case "npc_reply": {
+      const npcId = String(ev.data.from ?? "");
+      const npcLabel = npcs.get(npcId)?.name_en ?? npcId;
+      const text = String(ev.data.reply_he ?? "");
+      return `> **${npcLabel}:** ${text}`;
+    }
+    case "npc_met": {
+      const npcId = String(ev.data.npc ?? "");
+      const npc = npcs.get(npcId);
+      const label = npc ? `${npc.name_en} / ${npc.name_he}` : npcId;
+      return `*— ${player} approaches **${label}** for the first time.*`;
+    }
+    case "object_picked_up": {
+      const id = String(ev.data.object ?? "");
+      return `*— ${player} picked up **${labelEntity(entities.get(id), id)}**.*`;
+    }
+    case "object_given": {
+      const objId = String(ev.data.object ?? "");
+      const toId = String(ev.data.to ?? "");
+      const toLabel = npcs.get(toId)?.name_en ?? toId;
+      return `*— ${player} gave **${labelEntity(entities.get(objId), objId)}** to **${toLabel}**.*`;
+    }
+    case "trigger_fired": {
+      const id = String(ev.data.trigger_id ?? "");
+      const desc = ev.data.description ? String(ev.data.description) : "";
+      return desc
+        ? `*— Bookmark fired: **${id}** — ${desc}*`
+        : `*— Bookmark fired: **${id}**.*`;
+    }
     case "session_started":
-      return `Session started.`;
     case "session_ended":
-      return `Session ended.`;
-    case "object_picked_up":
-      return `Player picked up **${labelEntity(scene, e.data.object as string)}**.`;
-    case "object_given":
-      return `Player gave **${labelEntity(scene, e.data.object as string)}** to **${labelEntity(scene, e.data.to as string)}**.`;
-    case "trigger_fired":
-      return `Trigger fired: **${e.data.trigger_id}** — ${e.data.description ?? ""}.`;
-    default:
-      return `${e.kind}: ${JSON.stringify(e.data)}`;
+    case "player_action":
+      return null;
   }
 }
 
-function labelEntity(scene: SceneDefinition, id: string): string {
-  const e = scene.entities.find((ee) => ee.id === id);
-  if (!e) return id;
-  return e.name_en || e.name_he || e.id;
+function labelEntity(e: Entity | undefined, fallback: string): string {
+  if (!e) return fallback;
+  if ("name_en" in e && e.name_en) return e.name_en;
+  if ("name_he" in e && e.name_he) return e.name_he;
+  return fallback;
 }
 
 function formatDate(iso: string): string {
   const d = new Date(iso);
   return d.toISOString().slice(0, 16).replace("T", " ");
-}
-
-function formatTime(iso: string): string {
-  const d = new Date(iso);
-  return d.toISOString().slice(11, 19);
 }
 
 function formatDuration(seconds: number): string {
