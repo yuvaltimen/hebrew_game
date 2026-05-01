@@ -7,3 +7,4 @@ dist
 
 # User-generated levels — re-seeded from src/seedLevels/ on first server boot.
 level_definitions/
+snippets/
