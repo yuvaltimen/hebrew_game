@@ -1,102 +1,107 @@
-// File-backed level store. Levels live in level_definitions/<id>.json.
-// On first boot, the seed level (courtyard) is written to disk if missing.
+// Supabase-backed level store. Levels live as rows in the `levels` table:
+//   id          text primary key
+//   data        jsonb  (the full LevelDefinition)
+//   updated_at  timestamptz
+//
+// On first boot, anything in SEEDS is inserted only if no row with that id
+// already exists. That preserves curator edits to a seeded level across
+// redeploys: once it's in the table, the seed never overwrites it.
 
-import { readdir, readFile, writeFile, unlink, mkdir, access } from "node:fs/promises";
-import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { LevelDefinition } from "../src/types.js";
 import { COURTYARD_SEED } from "../src/seedLevels/courtyard.js";
 import basketballSeed from "../src/seedLevels/basketball_seed.json" with { type: "json" };
+import { getSupabase, isSupabaseConfigured } from "./supabase.js";
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const LEVELS_DIR = join(__dirname, "..", "level_definitions");
+const TABLE = "levels";
 
-// Levels that ship with the app. These get seeded if the JSON file is missing.
-const SEEDS: LevelDefinition[] = [basketballSeed as LevelDefinition, COURTYARD_SEED];
-
-async function ensureDir(): Promise<void> {
-  try {
-    await access(LEVELS_DIR);
-  } catch {
-    await mkdir(LEVELS_DIR, { recursive: true });
-  }
-}
+// Levels that ship with the app. Inserted on first boot if absent.
+const SEEDS: LevelDefinition[] = [
+  basketballSeed as LevelDefinition,
+  COURTYARD_SEED,
+];
 
 export async function seedIfMissing(): Promise<void> {
-  await ensureDir();
+  if (!isSupabaseConfigured()) {
+    console.warn(
+      "server: Supabase is not configured — skipping seed. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to enable level persistence.",
+    );
+    return;
+  }
+  const supabase = getSupabase();
   for (const level of SEEDS) {
-    const path = pathFor(level.id);
-    try {
-      await access(path);
-    } catch {
-      await writeFile(path, JSON.stringify(level, null, 2), "utf-8");
-      console.log(`server: seeded ${level.id}.json`);
+    const { data: existing, error: selectErr } = await supabase
+      .from(TABLE)
+      .select("id")
+      .eq("id", level.id)
+      .maybeSingle();
+    if (selectErr) {
+      console.warn(`server: failed to check seed ${level.id}: ${selectErr.message}`);
+      continue;
+    }
+    if (existing) continue;
+    const { error: insertErr } = await supabase
+      .from(TABLE)
+      .insert({ id: level.id, data: level });
+    if (insertErr) {
+      console.warn(`server: failed to insert seed ${level.id}: ${insertErr.message}`);
+    } else {
+      console.log(`server: seeded ${level.id}`);
     }
   }
-}
-
-function pathFor(id: string): string {
-  if (!/^[a-z0-9_-]+$/i.test(id)) {
-    throw new Error(`invalid level id: ${id}`);
-  }
-  return join(LEVELS_DIR, `${id}.json`);
-}
-
-export async function listLevelIds(): Promise<string[]> {
-  await ensureDir();
-  const entries = await readdir(LEVELS_DIR);
-  return entries
-    .filter((f) => f.endsWith(".json"))
-    .map((f) => f.replace(/\.json$/, ""))
-    .sort();
 }
 
 export async function listLevels(): Promise<LevelDefinition[]> {
-  const ids = await listLevelIds();
-  const levels: LevelDefinition[] = [];
-  for (const id of ids) {
-    try {
-      const level = await getLevel(id);
-      if (level) levels.push(level);
-    } catch (err) {
-      console.warn(`server: failed to load level ${id}:`, err);
-    }
-  }
-  return levels;
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select("data")
+    .order("id", { ascending: true });
+  if (error) throw new Error(`Supabase listLevels failed: ${error.message}`);
+  return (data ?? []).map((row) => row.data as LevelDefinition);
 }
 
 export async function getLevel(id: string): Promise<LevelDefinition | null> {
-  try {
-    const text = await readFile(pathFor(id), "utf-8");
-    return JSON.parse(text) as LevelDefinition;
-  } catch (err) {
-    const e = err as NodeJS.ErrnoException;
-    if (e.code === "ENOENT") return null;
-    throw err;
-  }
+  if (!isValidId(id)) throw new Error(`invalid level id: ${id}`);
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select("data")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw new Error(`Supabase getLevel failed: ${error.message}`);
+  return data ? (data.data as LevelDefinition) : null;
 }
 
 export async function saveLevel(level: LevelDefinition): Promise<void> {
   validate(level);
-  await ensureDir();
-  await writeFile(pathFor(level.id), JSON.stringify(level, null, 2), "utf-8");
+  const supabase = getSupabase();
+  const { error } = await supabase
+    .from(TABLE)
+    .upsert({
+      id: level.id,
+      data: level,
+      updated_at: new Date().toISOString(),
+    });
+  if (error) throw new Error(`Supabase saveLevel failed: ${error.message}`);
 }
 
 export async function deleteLevel(id: string): Promise<void> {
-  try {
-    await unlink(pathFor(id));
-  } catch (err) {
-    const e = err as NodeJS.ErrnoException;
-    if (e.code !== "ENOENT") throw err;
-  }
+  if (!isValidId(id)) throw new Error(`invalid level id: ${id}`);
+  const supabase = getSupabase();
+  const { error } = await supabase.from(TABLE).delete().eq("id", id);
+  if (error) throw new Error(`Supabase deleteLevel failed: ${error.message}`);
 }
 
 // ---- validation ----
 
+function isValidId(id: string): boolean {
+  return /^[a-z0-9_-]+$/i.test(id);
+}
+
 function validate(level: LevelDefinition): void {
   if (!level || typeof level !== "object") throw new Error("level must be an object");
   if (!level.id || typeof level.id !== "string") throw new Error("level.id required");
-  if (!/^[a-z0-9_-]+$/.test(level.id)) {
+  if (!isValidId(level.id)) {
     throw new Error("level.id must be lowercase alphanumeric, _ or -");
   }
   if (!Array.isArray(level.tiles) || level.tiles.length === 0) {
