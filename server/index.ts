@@ -1,6 +1,9 @@
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { existsSync } from "node:fs";
 import { handleChat } from "./chat.js";
 import {
   deleteLevel,
@@ -10,6 +13,9 @@ import {
   seedIfMissing,
 } from "./levels.js";
 import type { ChatRequest, LevelDefinition } from "../src/types.js";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const DIST_DIR = join(__dirname, "..", "dist");
 
 const app = express();
 app.use(cors());
@@ -114,6 +120,19 @@ app.post("/api/chat", async (req, res) => {
     res.status(500).json({ error: errorMessage(err) });
   }
 });
+
+// ---- Static frontend (production) ----
+
+// In production, this same Express process serves the built React bundle so
+// the whole app lives at one URL (no CORS, no separate frontend deployment).
+// In dev, Vite handles this on port 5173 and proxies /api/* to us.
+if (existsSync(DIST_DIR)) {
+  app.use(express.static(DIST_DIR));
+  // SPA fallback — any non-API GET returns index.html so client routing works.
+  app.get(/^(?!\/api\/).*/, (_req, res) => {
+    res.sendFile(join(DIST_DIR, "index.html"));
+  });
+}
 
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
