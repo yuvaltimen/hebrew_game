@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MapEditor, type EditorTool } from "../components/editor/MapEditor";
-import { NPCList } from "../components/editor/NPCList";
-import { FactList } from "../components/editor/FactList";
-import { ObjectiveForm } from "../components/editor/ObjectiveForm";
+import { EntityList } from "../components/editor/EntityList";
+import { ConceptList } from "../components/editor/ConceptList";
+import { TriggerList } from "../components/editor/TriggerList";
+import { SceneForm } from "../components/editor/SceneForm";
 import { createLevel, getLevel, updateLevel } from "../api/levels";
-import { THEME_PRESETS } from "../types";
-import type { LevelDefinition, NPCDefinition, Fact, TileType } from "../types";
+import type {
+  Concept,
+  Entity,
+  SceneDefinition,
+  TileType,
+  Trigger,
+} from "../types";
 
 interface Props {
-  // Null when creating a new level.
   levelId: string | null;
   existingIds: string[];
   onSaved: (id: string) => void;
@@ -17,25 +22,20 @@ interface Props {
 }
 
 export function Editor({ levelId, existingIds, onSaved, onExit, onPlayTest }: Props) {
-  const [draft, setDraft] = useState<LevelDefinition | null>(null);
+  const [draft, setDraft] = useState<SceneDefinition | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tool, setTool] = useState<EditorTool>({ kind: "paint", tile: "stone" });
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
 
-  // existingIds is only consulted at initial-load time (to pick a unique slug
-  // for a brand-new draft). If we put it in the effect's dep array, the parent
-  // re-creating the array on every render would re-fire the load — which on a
-  // saved level would re-fetch and clobber any in-flight edits.
   const existingIdsRef = useRef(existingIds);
   existingIdsRef.current = existingIds;
 
-  // Load existing or seed a fresh draft.
   useEffect(() => {
     if (levelId === null) {
-      setDraft(blankLevel(existingIdsRef.current));
-      setDirty(true); // brand-new, never saved
+      setDraft(blankScene(existingIdsRef.current));
+      setDirty(true);
       return;
     }
     let cancelled = false;
@@ -51,12 +51,13 @@ export function Editor({ levelId, existingIds, onSaved, onExit, onPlayTest }: Pr
     };
   }, [levelId]);
 
-  const update = useCallback(<K extends keyof LevelDefinition>(
-    patch: Partial<LevelDefinition>,
-  ) => {
-    setDraft((d) => (d ? { ...d, ...patch } : d));
-    setDirty(true);
-  }, []);
+  const update = useCallback(
+    (patch: Partial<SceneDefinition>) => {
+      setDraft((d) => (d ? { ...d, ...patch } : d));
+      setDirty(true);
+    },
+    [],
+  );
 
   const handleTileChange = useCallback((x: number, y: number, tile: TileType) => {
     setDraft((d) => {
@@ -75,15 +76,19 @@ export function Editor({ levelId, existingIds, onSaved, onExit, onPlayTest }: Pr
     setDirty(true);
   }, []);
 
-  const handleNPCPositionChange = useCallback(
-    (npcId: string, x: number, y: number) => {
+  const handleEntityPlace = useCallback(
+    (entityId: string, x: number, y: number) => {
       setDraft((d) => {
         if (!d) return d;
         return {
           ...d,
-          npcs: d.npcs.map((n) =>
-            n.id === npcId ? { ...n, position: { x, y } } : n,
-          ),
+          entities: d.entities.map((e) => {
+            if (e.id !== entityId) return e;
+            if (e.kind === "npc") return { ...e, position: { x, y } };
+            if (e.kind === "object")
+              return { ...e, initial_location: { kind: "tile" as const, pos: { x, y } } };
+            return e;
+          }),
         };
       });
       setDirty(true);
@@ -91,13 +96,18 @@ export function Editor({ levelId, existingIds, onSaved, onExit, onPlayTest }: Pr
     [],
   );
 
-  const handleNPCsChange = useCallback((next: NPCDefinition[]) => {
-    setDraft((d) => (d ? { ...d, npcs: next } : d));
+  const handleEntitiesChange = useCallback((next: Entity[]) => {
+    setDraft((d) => (d ? { ...d, entities: next } : d));
     setDirty(true);
   }, []);
 
-  const handleFactsChange = useCallback((next: Fact[]) => {
-    setDraft((d) => (d ? { ...d, facts: next } : d));
+  const handleConceptsChange = useCallback((next: Concept[]) => {
+    setDraft((d) => (d ? { ...d, concepts: next } : d));
+    setDirty(true);
+  }, []);
+
+  const handleTriggersChange = useCallback((next: Trigger[]) => {
+    setDraft((d) => (d ? { ...d, triggers: next } : d));
     setDirty(true);
   }, []);
 
@@ -107,11 +117,8 @@ export function Editor({ levelId, existingIds, onSaved, onExit, onPlayTest }: Pr
     setSaveError(null);
     try {
       const isNew = levelId === null;
-      if (isNew) {
-        await createLevel(draft);
-      } else {
-        await updateLevel(draft);
-      }
+      if (isNew) await createLevel(draft);
+      else await updateLevel(draft);
       setDirty(false);
       onSaved(draft.id);
     } catch (err) {
@@ -124,7 +131,6 @@ export function Editor({ levelId, existingIds, onSaved, onExit, onPlayTest }: Pr
   const handleTestPlay = useCallback(async () => {
     if (!draft) return;
     if (dirty) {
-      // Save before testing — playing an unsaved draft would diverge from disk.
       try {
         await handleSave();
       } catch {
@@ -137,7 +143,7 @@ export function Editor({ levelId, existingIds, onSaved, onExit, onPlayTest }: Pr
   if (loadError) {
     return (
       <div className="app-loading">
-        <p className="app-error">Couldn't load level: {loadError}</p>
+        <p className="app-error">Couldn't load scene: {loadError}</p>
         <button type="button" onClick={onExit}>
           Back
         </button>
@@ -152,6 +158,8 @@ export function Editor({ levelId, existingIds, onSaved, onExit, onPlayTest }: Pr
       </div>
     );
   }
+
+  const npcCount = draft.entities.filter((e) => e.kind === "npc").length;
 
   return (
     <div className="editor">
@@ -182,13 +190,11 @@ export function Editor({ levelId, existingIds, onSaved, onExit, onPlayTest }: Pr
             <input
               type="text"
               value={draft.id}
-              onChange={(e) =>
-                update({ id: slugify(e.target.value) })
-              }
+              onChange={(e) => update({ id: slugify(e.target.value) })}
               disabled={levelId !== null}
               title={
                 levelId !== null
-                  ? "Cannot rename existing levels"
+                  ? "Cannot rename existing scenes"
                   : "Lowercase, alphanumeric, dashes/underscores"
               }
             />
@@ -201,7 +207,7 @@ export function Editor({ levelId, existingIds, onSaved, onExit, onPlayTest }: Pr
             type="button"
             className="btn-secondary"
             onClick={handleTestPlay}
-            disabled={saving || draft.npcs.length === 0}
+            disabled={saving || npcCount === 0}
           >
             Save & Test
           </button>
@@ -219,11 +225,11 @@ export function Editor({ levelId, existingIds, onSaved, onExit, onPlayTest }: Pr
       <div className="editor-body">
         <div className="editor-map-wrap">
           <MapEditor
-            level={draft}
+            scene={draft}
             tool={tool}
             onTileChange={handleTileChange}
             onSpawnChange={handleSpawnChange}
-            onNPCPositionChange={handleNPCPositionChange}
+            onEntityPlace={handleEntityPlace}
             onToolChange={setTool}
           />
         </div>
@@ -239,7 +245,6 @@ export function Editor({ levelId, existingIds, onSaved, onExit, onPlayTest }: Pr
                     tool.kind === "paint" && tool.tile === t ? "active" : ""
                   } brush-${t}`}
                   onClick={() => setTool({ kind: "paint", tile: t })}
-                  title={`Paint ${t}`}
                 >
                   {t}
                 </button>
@@ -248,41 +253,45 @@ export function Editor({ levelId, existingIds, onSaved, onExit, onPlayTest }: Pr
                 type="button"
                 className={`brush ${tool.kind === "spawn" ? "active" : ""} brush-spawn`}
                 onClick={() => setTool({ kind: "spawn" })}
-                title="Set player spawn"
               >
                 ⚐ spawn
               </button>
             </div>
             <p className="hint-text">
-              {tool.kind === "paint" &&
-                "Click or drag the map to paint tiles."}
-              {tool.kind === "spawn" && "Click the map to set the player's spawn point."}
-              {tool.kind === "place_npc" &&
-                `Click the map to position ${tool.npcId}, or click a brush to cancel.`}
+              {tool.kind === "paint" && "Click or drag the map to paint tiles."}
+              {tool.kind === "spawn" && "Click the map to set the player's spawn."}
+              {tool.kind === "place_entity" &&
+                `Click the map to position ${tool.entityId}, or click a brush to cancel.`}
             </p>
           </Section>
 
-          <Section title="Objective">
-            <ObjectiveForm
-              level={draft}
-              onChange={(patch) => update(patch)}
-            />
+          <Section title="Scene">
+            <SceneForm scene={draft} onChange={update} />
           </Section>
 
-          <Section title={`NPCs (${draft.npcs.length})`}>
-            <NPCList
-              npcs={draft.npcs}
-              facts={draft.facts}
-              onChange={handleNPCsChange}
-              onPlace={(id) => setTool({ kind: "place_npc", npcId: id })}
+          <Section title={`Entities (${draft.entities.length})`}>
+            <EntityList
+              entities={draft.entities}
+              concepts={draft.concepts}
+              onChange={handleEntitiesChange}
+              onPlace={(id) => setTool({ kind: "place_entity", entityId: id })}
               activePlacementId={
-                tool.kind === "place_npc" ? tool.npcId : null
+                tool.kind === "place_entity" ? tool.entityId : null
               }
             />
           </Section>
 
-          <Section title={`Facts (${draft.facts.length})`}>
-            <FactList facts={draft.facts} onChange={handleFactsChange} />
+          <Section title={`Concepts (${draft.concepts.length})`}>
+            <ConceptList concepts={draft.concepts} onChange={handleConceptsChange} />
+          </Section>
+
+          <Section title={`Triggers (${draft.triggers.length})`}>
+            <TriggerList
+              triggers={draft.triggers}
+              entities={draft.entities}
+              concepts={draft.concepts}
+              onChange={handleTriggersChange}
+            />
           </Section>
         </aside>
       </div>
@@ -305,42 +314,47 @@ function Section({
   );
 }
 
-function blankLevel(existingIds: string[]): LevelDefinition {
-  let id = "new_level";
+function blankScene(existingIds: string[]): SceneDefinition {
+  let id = "new_scene";
   let n = 2;
-  while (existingIds.includes(id)) {
-    id = `new_level_${n++}`;
-  }
-  // Default 20×12 stone map with wall border.
+  while (existingIds.includes(id)) id = `new_scene_${n++}`;
   const W = 20;
   const H = 12;
   const tiles = Array.from({ length: H }, (_, y) =>
     Array.from({ length: W }, (_, x) =>
-      x === 0 || y === 0 || x === W - 1 || y === H - 1 ? "wall" as const : "stone" as const,
+      x === 0 || y === 0 || x === W - 1 || y === H - 1
+        ? ("wall" as const)
+        : ("stone" as const),
     ),
   );
   return {
     id,
+    version: 2,
     title_he: "",
-    title_en: "Untitled level",
+    title_en: "Untitled scene",
     objective_he: "",
     objective_en: "",
+    success_criteria: [],
+    scene: {
+      setting_description: "",
+      era: "",
+      register: "",
+      atmosphere: "",
+    },
     tiles,
     spawn: { x: Math.floor(W / 2), y: Math.floor(H / 2) },
-    npcs: [],
-    facts: [],
-    grading: { type: "free_play" },
+    entities: [],
+    concepts: [],
+    triggers: [],
   };
 }
 
 function slugify(input: string): string {
-  return input
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .slice(0, 64) || "untitled";
+  return (
+    input
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 64) || "untitled"
+  );
 }
-
-// Re-export THEME_PRESETS so editor sub-components can import from here without
-// reaching back into types. (Optional sugar; safe to remove.)
-export { THEME_PRESETS };

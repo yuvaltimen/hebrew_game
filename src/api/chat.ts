@@ -1,17 +1,9 @@
 import type { ChatRequest, NPCActionResponse } from "../types";
-import { designerHeaders } from "./designer";
 
-export async function postChat(
-  req: ChatRequest,
-): Promise<NPCActionResponse> {
+export async function postChat(req: ChatRequest): Promise<NPCActionResponse> {
   const res = await fetch("/api/chat", {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      // If the curator is authenticated as designer, the token rides along.
-      // The server only consults it when req.mock is true.
-      ...designerHeaders(),
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(req),
   });
   if (!res.ok) {

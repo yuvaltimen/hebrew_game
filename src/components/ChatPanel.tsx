@@ -1,17 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { GameRuntimeState, LevelDefinition } from "../types";
+import type { SceneDefinition, SceneRuntimeState } from "../types";
 import { NPCPortrait } from "./NPCPortrait";
+import { npcs as listNPCs } from "../engine/GameEngine";
 
 interface Props {
-  level: LevelDefinition;
-  state: GameRuntimeState;
+  level: SceneDefinition;
+  state: SceneRuntimeState;
   npcId: string;
   loading: boolean;
   onSend: (msg: string) => void;
   onClose: () => void;
-  // True when the curator has Mock-mode toggled. Replies come from canned
-  // level data, not the LLM. Visually flagged in the panel so the curator
-  // never confuses the two.
   mockMode?: boolean;
 }
 
@@ -24,7 +22,7 @@ export function ChatPanel({
   onClose,
   mockMode,
 }: Props) {
-  const npc = level.npcs.find((n) => n.id === npcId);
+  const npc = listNPCs(level).find((n) => n.id === npcId);
   const npcState = state.npcs[npcId];
   const history = state.chats[npcId] ?? [];
 
@@ -33,12 +31,10 @@ export function ChatPanel({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
-  // Focus input when panel opens.
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
 
-  // Auto-scroll to bottom on new messages.
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -93,11 +89,7 @@ export function ChatPanel({
             </div>
           )}
           {history.map((msg, i) => (
-            <div
-              key={i}
-              className={`msg msg-${msg.role}`}
-              dir={msg.role === "player" ? "rtl" : "rtl"}
-            >
+            <div key={i} className={`msg msg-${msg.role}`} dir="rtl">
               <div className="msg-text">{msg.text}</div>
               {showTranslation && msg.translation && (
                 <div className="msg-translation" dir="ltr">

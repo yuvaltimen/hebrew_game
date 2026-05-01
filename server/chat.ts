@@ -5,11 +5,11 @@ import { buildMockResponse } from "./mocks.js";
 import type {
   ChatMessage,
   ChatRequest,
-  LevelDefinition,
   Mood,
   NPCActionResponse,
-  NPCDefinition,
-  NPCRuntimeState,
+  NPCEntity,
+  ObjectLocation,
+  SceneDefinition,
 } from "../src/types.js";
 
 const MOODS: Mood[] = [
@@ -24,28 +24,21 @@ const MOODS: Mood[] = [
 const client = new Anthropic();
 
 export async function handleChat(req: ChatRequest): Promise<NPCActionResponse> {
-  const level = await getLevel(req.levelId);
-  if (!level) throw new Error(`Unknown level: ${req.levelId}`);
-  const npc = level.npcs.find((n) => n.id === req.npcId);
+  const scene = await getLevel(req.sceneId);
+  if (!scene) throw new Error(`Unknown scene: ${req.sceneId}`);
+  const npc = scene.entities.find(
+    (e): e is NPCEntity => e.kind === "npc" && e.id === req.npcId,
+  );
   if (!npc) throw new Error(`Unknown NPC: ${req.npcId}`);
 
-  // Mock-mode shortcut for level designers — no LLM call. The /api/chat
-  // route enforces that mock=true is only honored when accompanied by a
-  // valid designer token, so students cannot reach this branch.
   if (req.mock) {
     return buildMockResponse(npc, req.message);
   }
 
-  // System prompt is fully derived from archetype/disposition/facts (see
-  // server/personas.ts). Stable per (level, npc) — caches well.
-  const systemText = buildSystemPrompt(level, npc);
-
-  const messages = buildMessages(req.history, req.message, req.npcState, level, npc);
+  const systemText = buildSystemPrompt(scene, npc);
+  const messages = buildMessages(req, scene, npc);
   const schema = buildSchema(npc);
 
-  // max_tokens caps each NPC turn. Structured response must fit *entirely*
-  // within this budget (truncation mid-JSON = parse failure). 500 is roughly
-  // 2x a typical reply.
   const response = await client.messages.create({
     model: "claude-opus-4-7",
     max_tokens: 500,
@@ -86,27 +79,22 @@ export async function handleChat(req: ChatRequest): Promise<NPCActionResponse> {
       ? (parsed.mood as Mood)
       : "neutral",
     trust_delta: clampInt(parsed.trust_delta ?? 0, -3, 3),
-    shared_facts: Array.isArray(parsed.shared_facts)
-      ? parsed.shared_facts.filter((f: unknown) => typeof f === "string")
-      : [],
-    received_facts: Array.isArray(parsed.received_facts)
-      ? parsed.received_facts.filter((f: unknown) => typeof f === "string")
+    recognized_concepts: Array.isArray(parsed.recognized_concepts)
+      ? parsed.recognized_concepts.filter((c: unknown) => typeof c === "string")
       : [],
   };
 }
 
 function buildMessages(
-  history: ChatMessage[],
-  newPlayerMessage: string,
-  npcState: NPCRuntimeState,
-  level: LevelDefinition,
-  npc: NPCDefinition,
+  req: ChatRequest,
+  scene: SceneDefinition,
+  npc: NPCEntity,
 ): Anthropic.MessageParam[] {
   const messages: Anthropic.MessageParam[] = [];
 
-  // History sent by client always ends with the just-sent player message — we
-  // strip it and pair it with volatile state context as the final user turn.
-  const prior = history.slice(0, -1);
+  // History sent by client always ends with the just-sent player message — strip
+  // it and pair it with volatile state context as the final user turn.
+  const prior = req.history.slice(0, -1);
   for (const msg of prior) {
     messages.push({
       role: msg.role === "player" ? "user" : "assistant",
@@ -117,44 +105,78 @@ function buildMessages(
               reply_en: msg.translation ?? "",
               mood: msg.mood ?? "neutral",
               trust_delta: 0,
-              shared_facts: [],
-              received_facts: [],
+              recognized_concepts: msg.recognized_concepts ?? [],
             })
           : msg.text,
     });
   }
 
-  const stateContext = buildStateContext(npcState);
+  const stateContext = buildVolatileState(req, scene, npc);
   messages.push({
     role: "user",
-    content: `${stateContext}\n\n--- The player just said to you: ---\n${newPlayerMessage}`,
+    content: `${stateContext}\n\n--- The player just said to you: ---\n${req.message}`,
   });
 
   return messages;
 }
 
-function buildStateContext(npcState: NPCRuntimeState): string {
-  const lines = [
+function buildVolatileState(
+  req: ChatRequest,
+  scene: SceneDefinition,
+  _npc: NPCEntity,
+): string {
+  const lines: string[] = [
     "[GAME STATE — internal context, do not mention to player]",
-    `Your current trust toward the player: ${npcState.trust} / 5`,
-    `Your current mood: ${npcState.mood}`,
+    `Player's name: ${req.player_name || "(not given)"}`,
+    `Your current trust toward the player: ${req.npcState.trust} / 5`,
+    `Your current mood: ${req.npcState.mood}`,
   ];
-  if (npcState.shared.length > 0) {
+  if (req.npcState.recognized.length > 0) {
     lines.push(
-      `Facts you've already shared with this player: ${npcState.shared.join(", ")}`,
+      `Concepts you've already recognized this conversation: ${req.npcState.recognized.join(", ")}`,
     );
   }
-  if (npcState.received.length > 0) {
-    lines.push(
-      `Facts the player has already told you: ${npcState.received.join(", ")}`,
-    );
+  if (req.npcs_met.length > 0) {
+    lines.push(`NPCs the player has spoken with: ${req.npcs_met.join(", ")}`);
+  }
+  if (req.player_inventory.length > 0) {
+    const items = req.player_inventory
+      .map((id) => labelObject(scene, id))
+      .join(", ");
+    lines.push(`Player is currently holding: ${items}`);
+  }
+  const visibleObjects = describeVisibleObjects(scene, req.object_locations);
+  if (visibleObjects) lines.push(`Object locations: ${visibleObjects}`);
+  if (req.fired_triggers.length > 0) {
+    lines.push(`Triggers already fired: ${req.fired_triggers.join(", ")}`);
   }
   return lines.join("\n");
 }
 
-function buildSchema(npc: NPCDefinition) {
-  const sharableIds = npc.knows;
-  const receivableIds = npc.expects;
+function labelObject(scene: SceneDefinition, id: string): string {
+  const obj = scene.entities.find((e) => e.id === id);
+  if (!obj) return id;
+  return obj.name_en ? `${obj.name_en} (${id})` : id;
+}
+
+function describeVisibleObjects(
+  scene: SceneDefinition,
+  locations: Record<string, ObjectLocation>,
+): string {
+  const parts: string[] = [];
+  for (const [id, loc] of Object.entries(locations)) {
+    const label = labelObject(scene, id);
+    if (loc.kind === "tile") {
+      parts.push(`${label} at tile (${loc.pos.x},${loc.pos.y})`);
+    } else if (loc.kind === "held_by") {
+      parts.push(`${label} held by ${loc.entity_id}`);
+    }
+  }
+  return parts.join("; ");
+}
+
+function buildSchema(npc: NPCEntity) {
+  const watching = npc.watching_for;
 
   return {
     type: "object",
@@ -176,23 +198,14 @@ function buildSchema(npc: NPCDefinition) {
         type: "integer",
         description: "Change in trust this turn, -3 to +3.",
       },
-      shared_facts: {
+      recognized_concepts: {
         type: "array",
         items:
-          sharableIds.length > 0
-            ? { type: "string", enum: sharableIds }
+          watching.length > 0
+            ? { type: "string", enum: watching }
             : { type: "string" },
         description:
-          "Fact IDs you decide to reveal to the player this turn. Empty array if none.",
-      },
-      received_facts: {
-        type: "array",
-        items:
-          receivableIds.length > 0
-            ? { type: "string", enum: receivableIds }
-            : { type: "string" },
-        description:
-          "Fact IDs the player communicated to you this turn. Empty array if none.",
+          "Concept ids the player communicated to you this turn. Empty array if none.",
       },
     },
     required: [
@@ -200,8 +213,7 @@ function buildSchema(npc: NPCDefinition) {
       "reply_en",
       "mood",
       "trust_delta",
-      "shared_facts",
-      "received_facts",
+      "recognized_concepts",
     ],
     additionalProperties: false,
   };
@@ -212,3 +224,6 @@ function clampInt(n: number, min: number, max: number): number {
   if (Number.isNaN(v)) return 0;
   return Math.max(min, Math.min(max, v));
 }
+
+// Re-export for type clarity at consumer sites.
+export type { ChatMessage };

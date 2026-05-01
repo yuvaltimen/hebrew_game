@@ -1,5 +1,10 @@
-import type { GameRuntimeState, LevelDefinition, NPCDefinition } from "../types";
-import { TILE_SIZE } from "./GameEngine";
+import type {
+  NPCEntity,
+  ObjectEntity,
+  SceneDefinition,
+  SceneRuntimeState,
+} from "../types";
+import { TILE_SIZE, npcs, objects } from "./GameEngine";
 
 const TILE_COLORS = {
   stone: "#3a3530",
@@ -19,27 +24,25 @@ const TILE_HIGHLIGHTS = {
 
 export function render(
   ctx: CanvasRenderingContext2D,
-  level: LevelDefinition,
-  state: GameRuntimeState,
+  scene: SceneDefinition,
+  state: SceneRuntimeState,
   highlightedNpcId: string | null,
+  highlightedObjectId: string | null,
   time: number,
 ) {
-  const w = level.tiles[0].length * TILE_SIZE;
-  const h = level.tiles.length * TILE_SIZE;
+  const w = scene.tiles[0].length * TILE_SIZE;
+  const h = scene.tiles.length * TILE_SIZE;
   ctx.clearRect(0, 0, w, h);
 
-  // Tiles with subtle shading per cell so it doesn't look flat.
-  for (let y = 0; y < level.tiles.length; y++) {
-    for (let x = 0; x < level.tiles[y].length; x++) {
-      const t = level.tiles[y][x];
-      // Two-tone checker for stone/grass, solid for walls/water.
+  for (let y = 0; y < scene.tiles.length; y++) {
+    for (let x = 0; x < scene.tiles[y].length; x++) {
+      const t = scene.tiles[y][x];
       const useHighlight =
         (t === "stone" || t === "grass") && (x + y) % 2 === 0;
       ctx.fillStyle = useHighlight ? TILE_HIGHLIGHTS[t] : TILE_COLORS[t];
       ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
 
       if (t === "water") {
-        // Animated ripple highlight.
         const phase = (time * 0.002 + (x + y) * 0.5) % (Math.PI * 2);
         const alpha = 0.25 + Math.sin(phase) * 0.15;
         ctx.fillStyle = `rgba(120, 180, 220, ${alpha})`;
@@ -53,29 +56,46 @@ export function render(
     }
   }
 
+  // Objects on the ground
+  for (const obj of objects(scene)) {
+    if (!obj.visible_to_player) continue;
+    const loc = state.object_locations[obj.id];
+    if (!loc || loc.kind !== "tile") continue;
+    drawObject(ctx, obj, loc.pos.x, loc.pos.y, obj.id === highlightedObjectId, time);
+  }
+
   // NPCs
-  for (const npc of level.npcs) {
+  for (const npc of npcs(scene)) {
     drawNPC(ctx, npc, state, npc.id === highlightedNpcId, time);
   }
 
   // Player
   drawPlayer(ctx, state, time);
 
-  // Interaction prompt above highlighted NPC.
+  // Interaction prompt
   if (highlightedNpcId && !state.activeChat) {
-    const npc = level.npcs.find((n) => n.id === highlightedNpcId);
+    const npc = npcs(scene).find((n) => n.id === highlightedNpcId);
     if (npc) {
       const nx = npc.position.x * TILE_SIZE + TILE_SIZE / 2;
       const ny = npc.position.y * TILE_SIZE + TILE_SIZE / 2;
       drawPrompt(ctx, nx, ny - 36, "[SPACE] לדבר");
     }
   }
+  if (highlightedObjectId && !state.activeChat) {
+    const obj = objects(scene).find((o) => o.id === highlightedObjectId);
+    const loc = obj && state.object_locations[obj.id];
+    if (obj && loc && loc.kind === "tile") {
+      const ox = loc.pos.x * TILE_SIZE + TILE_SIZE / 2;
+      const oy = loc.pos.y * TILE_SIZE + TILE_SIZE / 2;
+      drawPrompt(ctx, ox, oy - 28, `[E] ${obj.name_en}`);
+    }
+  }
 }
 
 function drawNPC(
   ctx: CanvasRenderingContext2D,
-  npc: NPCDefinition,
-  state: GameRuntimeState,
+  npc: NPCEntity,
+  state: SceneRuntimeState,
   highlighted: boolean,
   time: number,
 ) {
@@ -83,13 +103,11 @@ function drawNPC(
   const cy = npc.position.y * TILE_SIZE + TILE_SIZE / 2;
   const r = 16;
 
-  // Soft shadow.
   ctx.fillStyle = "rgba(0, 0, 0, 0.4)";
   ctx.beginPath();
   ctx.ellipse(cx, cy + r - 2, r, 5, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Glow ring when highlighted.
   if (highlighted) {
     const pulse = 0.5 + Math.sin(time * 0.005) * 0.25;
     ctx.strokeStyle = `rgba(255, 220, 130, ${pulse})`;
@@ -99,25 +117,21 @@ function drawNPC(
     ctx.stroke();
   }
 
-  // Body (shirt color).
   ctx.fillStyle = npc.theme.primary;
   ctx.beginPath();
   ctx.arc(cx, cy + 4, r, 0, Math.PI * 2);
   ctx.fill();
 
-  // Head.
   ctx.fillStyle = npc.theme.skin;
   ctx.beginPath();
   ctx.arc(cx, cy - 6, r * 0.7, 0, Math.PI * 2);
   ctx.fill();
 
-  // Hair (top accent).
   ctx.fillStyle = npc.theme.accent;
   ctx.beginPath();
   ctx.arc(cx, cy - 8, r * 0.7, Math.PI, Math.PI * 2);
   ctx.fill();
 
-  // Tiny mood indicator dot above head.
   const moodColor: Record<string, string> = {
     neutral: "#9ca0a6",
     happy: "#7fc87f",
@@ -134,7 +148,6 @@ function drawNPC(
     ctx.fill();
   }
 
-  // Name label.
   ctx.fillStyle = "#f0e8d8";
   ctx.font = "bold 13px -apple-system, system-ui, sans-serif";
   ctx.textAlign = "center";
@@ -142,36 +155,75 @@ function drawNPC(
   ctx.fillText(npc.name_he, cx, cy + r + 14);
 }
 
-function drawPlayer(ctx: CanvasRenderingContext2D, state: GameRuntimeState, time: number) {
+function drawObject(
+  ctx: CanvasRenderingContext2D,
+  obj: ObjectEntity,
+  tileX: number,
+  tileY: number,
+  highlighted: boolean,
+  time: number,
+) {
+  const cx = tileX * TILE_SIZE + TILE_SIZE / 2;
+  const cy = tileY * TILE_SIZE + TILE_SIZE / 2;
+
+  if (highlighted) {
+    const pulse = 0.4 + Math.sin(time * 0.006) * 0.3;
+    ctx.strokeStyle = `rgba(180, 240, 200, ${pulse})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = "rgba(0, 0, 0, 0.4)";
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + 6, 8, 3, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#d4b54a";
+  ctx.beginPath();
+  ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(0, 0, 0, 0.6)";
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  ctx.fillStyle = "#f0e8d8";
+  ctx.font = "10px -apple-system, system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(obj.name_he || obj.name_en, cx, cy + 18);
+}
+
+function drawPlayer(
+  ctx: CanvasRenderingContext2D,
+  state: SceneRuntimeState,
+  _time: number,
+) {
   const r = 14;
   const cx = state.player.x;
   const cy = state.player.y;
 
-  // Shadow.
   ctx.fillStyle = "rgba(0, 0, 0, 0.4)";
   ctx.beginPath();
   ctx.ellipse(cx, cy + r - 2, r, 5, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Body.
   ctx.fillStyle = "#4a8aa0";
   ctx.beginPath();
   ctx.arc(cx, cy + 4, r, 0, Math.PI * 2);
   ctx.fill();
 
-  // Head.
   ctx.fillStyle = "#e8c39e";
   ctx.beginPath();
   ctx.arc(cx, cy - 5, r * 0.7, 0, Math.PI * 2);
   ctx.fill();
 
-  // Hair.
   ctx.fillStyle = "#2d2218";
   ctx.beginPath();
   ctx.arc(cx, cy - 7, r * 0.7, Math.PI, Math.PI * 2);
   ctx.fill();
 
-  // Facing indicator (small triangle).
   const fx = state.facing === "left" ? -1 : state.facing === "right" ? 1 : 0;
   const fy = state.facing === "up" ? -1 : state.facing === "down" ? 1 : 0;
   ctx.fillStyle = "rgba(255, 255, 255, 0.7)";
@@ -191,7 +243,6 @@ function drawPrompt(
   ctx.textBaseline = "middle";
   const metrics = ctx.measureText(text);
   const padX = 8;
-  const padY = 5;
   const w = metrics.width + padX * 2;
   const h = 22;
 

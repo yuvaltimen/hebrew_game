@@ -3,37 +3,44 @@ import { GameView } from "../components/GameView";
 import { ChatPanel } from "../components/ChatPanel";
 import { ProgressPanel } from "../components/ProgressPanel";
 import { WinScreen } from "../components/WinScreen";
+import { ExportScreen } from "./ExportScreen";
 import { getLevel } from "../api/levels";
-import { isDesigner } from "../api/designer";
 import {
   appendPlayerMessage,
   applyNPCResponse,
   closeChat,
+  endSession,
+  giveObject,
   initialState,
+  npcs as listNPCs,
   openChat,
+  pickUpObject,
+  setMockMode,
 } from "../engine/GameEngine";
 import {
   moveStep,
+  nearestGroundObject,
   nearestInteractable,
   type MoveInput,
 } from "../engine/movement";
 import { postChat } from "../api/chat";
-import type { GameRuntimeState, LevelDefinition } from "../types";
+import type { SceneDefinition, SceneRuntimeState } from "../types";
 
 interface Props {
-  levelId: string;
+  sceneId: string;
+  playerName: string;
   onExit: () => void;
 }
 
-export function PlayScreen({ levelId, onExit }: Props) {
-  const [level, setLevel] = useState<LevelDefinition | null>(null);
+export function PlayScreen({ sceneId, playerName, onExit }: Props) {
+  const [scene, setScene] = useState<SceneDefinition | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    getLevel(levelId)
-      .then((l) => {
-        if (!cancelled) setLevel(l);
+    getLevel(sceneId)
+      .then((s) => {
+        if (!cancelled) setScene(s);
       })
       .catch((err) => {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err));
@@ -41,69 +48,45 @@ export function PlayScreen({ levelId, onExit }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [levelId]);
+  }, [sceneId]);
 
   if (error) {
     return (
       <div className="app-loading">
-        <p className="app-error">Couldn't load level: {error}</p>
+        <p className="app-error">Couldn't load scene: {error}</p>
         <button type="button" onClick={onExit}>
           Back
         </button>
       </div>
     );
   }
-
-  if (!level) {
+  if (!scene) {
     return (
       <div className="app-loading">
-        <p>Loading level…</p>
+        <p>Loading scene…</p>
       </div>
     );
   }
 
-  return <PlayInner level={level} onExit={onExit} />;
-}
-
-const MOCK_MODE_KEY = "mockModeEnabled";
-
-function readStoredMockMode(): boolean {
-  try {
-    return localStorage.getItem(MOCK_MODE_KEY) === "1";
-  } catch {
-    return false;
-  }
+  return <PlayInner scene={scene} playerName={playerName} onExit={onExit} />;
 }
 
 function PlayInner({
-  level,
+  scene,
+  playerName,
   onExit,
 }: {
-  level: LevelDefinition;
+  scene: SceneDefinition;
+  playerName: string;
   onExit: () => void;
 }) {
-  const [state, setState] = useState<GameRuntimeState>(() => initialState(level));
-  const [highlightedNpc, setHighlightedNpc] = useState<string | null>(null);
-  const [chatLoading, setChatLoading] = useState(false);
-  // Mock mode is gated on the curator being authenticated as designer. Even
-  // if a student flipped this flag, the server rejects mock requests without
-  // a valid X-Designer-Token. Initial value: persisted setting AND auth check.
-  const designer = isDesigner();
-  const [mockMode, setMockMode] = useState<boolean>(
-    () => designer && readStoredMockMode(),
+  const [state, setState] = useState<SceneRuntimeState>(() =>
+    initialState(scene, playerName),
   );
-
-  const toggleMock = useCallback(() => {
-    setMockMode((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(MOCK_MODE_KEY, next ? "1" : "0");
-      } catch {
-        /* ignore */
-      }
-      return next;
-    });
-  }, []);
+  const [highlightedNpc, setHighlightedNpc] = useState<string | null>(null);
+  const [highlightedObject, setHighlightedObject] = useState<string | null>(null);
+  const [chatLoading, setChatLoading] = useState(false);
+  const [showExport, setShowExport] = useState(false);
 
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -115,7 +98,7 @@ function PlayInner({
     right: false,
   });
 
-  // Game loop — pauses while chat is open or game is won.
+  // Game loop — pauses while chat is open or session has ended.
   useEffect(() => {
     let raf = 0;
     let last = performance.now();
@@ -123,33 +106,38 @@ function PlayInner({
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const cur = stateRef.current;
-      if (cur.activeChat || cur.status === "won") {
+      if (cur.activeChat || cur.status === "ended") {
         raf = requestAnimationFrame(tick);
         return;
       }
-      const next = moveStep(cur, level, inputRef.current, dt);
+      const next = moveStep(cur, scene, inputRef.current, dt);
       if (next !== cur) {
-        const interactable = nearestInteractable(next, level);
         setState(next);
-        setHighlightedNpc(interactable);
+        setHighlightedNpc(nearestInteractable(next, scene));
+        setHighlightedObject(nearestGroundObject(next, scene));
       } else {
-        const interactable = nearestInteractable(cur, level);
-        setHighlightedNpc((curr) => (curr === interactable ? curr : interactable));
+        const npc = nearestInteractable(cur, scene);
+        const obj = nearestGroundObject(cur, scene);
+        setHighlightedNpc((curr) => (curr === npc ? curr : npc));
+        setHighlightedObject((curr) => (curr === obj ? curr : obj));
       }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [level]);
+  }, [scene]);
+
+  // Auto-show export screen once session ends (e.g. via end_scene trigger).
+  useEffect(() => {
+    if (state.status === "ended" && !showExport) {
+      // give the trigger animation a moment to settle, then surface export
+      const t = setTimeout(() => setShowExport(true), 600);
+      return () => clearTimeout(t);
+    }
+  }, [state.status, showExport]);
 
   // Keyboard.
   useEffect(() => {
-    // Movement and SPACE-to-talk must not fire when the user is typing in the
-    // chat input (or any other editable field). Without this guard, typing 'd'
-    // in the chat would set the move-right flag — and because the chat textarea
-    // pauses the game loop, the player would start moving right the moment the
-    // chat closes. preventDefault on the same keys would also swallow the
-    // letters before they reached the input.
     const isEditableTarget = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (!t) return false;
@@ -164,10 +152,6 @@ function PlayInner({
 
     const setKey = (e: KeyboardEvent, down: boolean) => {
       if (isEditableTarget(e)) return;
-      // Match by physical key position (e.code), not produced character (e.key).
-      // e.key depends on the user's keyboard layout — AZERTY users see 'z' at
-      // the W position, Hebrew-layout users see 'ש' at A, Dvorak users see
-      // entirely different letters. e.code is layout-independent.
       const c = e.code;
       if (c === "KeyW" || c === "ArrowUp") inputRef.current.up = down;
       else if (c === "KeyS" || c === "ArrowDown") inputRef.current.down = down;
@@ -176,10 +160,12 @@ function PlayInner({
       else return;
       e.preventDefault();
     };
+
     const onDown = (e: KeyboardEvent) => {
-      if (e.code === "Space" && !stateRef.current.activeChat && !isEditableTarget(e)) {
-        const cur = stateRef.current;
-        const id = nearestInteractable(cur, level);
+      const cur = stateRef.current;
+
+      if (e.code === "Space" && !cur.activeChat && !isEditableTarget(e)) {
+        const id = nearestInteractable(cur, scene);
         if (id) {
           setState(openChat(cur, id));
           inputRef.current = { up: false, down: false, left: false, right: false };
@@ -187,15 +173,25 @@ function PlayInner({
           return;
         }
       }
-      if (e.key === "Escape") {
-        if (stateRef.current.activeChat) {
-          setState(closeChat(stateRef.current));
-          // Clear movement input — a key may have been physically held when
-          // the chat opened (we reset on open), but a stale keydown that
-          // landed on the chat input would otherwise be missed by the guard.
+
+      // E — examine / pick up nearby object.
+      if (e.code === "KeyE" && !cur.activeChat && !isEditableTarget(e)) {
+        const oid = nearestGroundObject(cur, scene);
+        if (oid) {
+          setState(pickUpObject(cur, scene, oid));
+          e.preventDefault();
+          return;
+        }
+      }
+
+      if (e.code === "Escape") {
+        if (cur.activeChat) {
+          setState(closeChat(cur));
           inputRef.current = { up: false, down: false, left: false, right: false };
-        } else {
-          onExit();
+        } else if (!showExport) {
+          // ESC outside chat ends the session and surfaces the export.
+          setState(endSession(cur));
+          setShowExport(true);
         }
         e.preventDefault();
         return;
@@ -209,7 +205,7 @@ function PlayInner({
       window.removeEventListener("keydown", onDown);
       window.removeEventListener("keyup", onUp);
     };
-  }, [level, onExit]);
+  }, [scene, showExport]);
 
   const handleSend = useCallback(
     async (message: string) => {
@@ -221,15 +217,19 @@ function PlayInner({
       setChatLoading(true);
       try {
         const action = await postChat({
-          levelId: level.id,
+          sceneId: scene.id,
           npcId,
           message,
           history: withPlayer.chats[npcId],
           npcState: withPlayer.npcs[npcId],
-          knownFacts: withPlayer.knownFacts,
-          mock: mockMode,
+          player_inventory: withPlayer.player_inventory,
+          object_locations: withPlayer.object_locations,
+          npcs_met: withPlayer.npcs_met,
+          fired_triggers: withPlayer.fired_triggers,
+          player_name: withPlayer.player_name,
+          mock: withPlayer.mock_mode_active,
         });
-        setState((s) => applyNPCResponse(s, level, npcId, action));
+        setState((s) => applyNPCResponse(s, scene, npcId, action));
       } catch (err) {
         console.error(err);
         setState((s) => ({
@@ -251,52 +251,115 @@ function PlayInner({
         setChatLoading(false);
       }
     },
-    [level, mockMode],
+    [scene],
   );
 
-  const handleClose = useCallback(() => {
-    setState((s) => closeChat(s));
-  }, []);
+  const handleClose = useCallback(() => setState((s) => closeChat(s)), []);
 
   const handleReset = useCallback(() => {
-    setState(initialState(level));
-  }, [level]);
+    setShowExport(false);
+    setState(initialState(scene, playerName));
+  }, [scene, playerName]);
+
+  const handleToggleMock = useCallback(() => {
+    setState((s) => setMockMode(s, !s.mock_mode_active));
+  }, []);
+
+  const handleEndSession = useCallback(() => {
+    setState((s) => endSession(s));
+    setShowExport(true);
+  }, []);
+
+  const handleGiveCurrent = useCallback(() => {
+    const cur = stateRef.current;
+    if (!cur.activeChat) return;
+    if (cur.player_inventory.length === 0) return;
+    const objectId = cur.player_inventory[0];
+    setState(giveObject(cur, scene, objectId, cur.activeChat));
+  }, [scene]);
+
+  if (showExport) {
+    return (
+      <ExportScreen
+        scene={scene}
+        state={state}
+        onPlayAgain={handleReset}
+        onExit={onExit}
+      />
+    );
+  }
+
+  const npcsList = listNPCs(scene);
+  const activeNpc = state.activeChat
+    ? npcsList.find((n) => n.id === state.activeChat) ?? null
+    : null;
+  const canGive =
+    !!activeNpc && state.player_inventory.length > 0 && !chatLoading;
 
   return (
     <div className="app play-app">
-      <button className="exit-btn" type="button" onClick={onExit}>
-        ← Levels
-      </button>
-      {designer && (
+      <div className="play-toolbar">
+        <button className="btn-ghost" type="button" onClick={onExit}>
+          ← Scenes
+        </button>
         <button
           type="button"
-          className={`mock-toggle ${mockMode ? "active" : ""}`}
-          onClick={toggleMock}
+          className={`mock-toggle ${state.mock_mode_active ? "active" : ""}`}
+          onClick={handleToggleMock}
           title={
-            mockMode
-              ? "Mock responses ON — chat replies come from level data, no LLM call"
-              : "Mock responses OFF — using real Claude"
+            state.mock_mode_active
+              ? "Mock mode ON — replies come from canned curator data"
+              : "Mock mode OFF — using real model"
           }
         >
-          🧪 Mock {mockMode ? "ON" : "OFF"}
+          🧪 Mock {state.mock_mode_active ? "ON" : "OFF"}
         </button>
-      )}
-      <div className="play-stage">
-        <GameView level={level} state={state} highlightedNpc={highlightedNpc} />
+        <button type="button" className="btn-ghost" onClick={handleEndSession}>
+          End & Export
+        </button>
       </div>
-      <ProgressPanel level={level} state={state} />
+
+      <div className="play-stage">
+        <GameView
+          level={scene}
+          state={state}
+          highlightedNpc={highlightedNpc}
+          highlightedObject={highlightedObject}
+        />
+      </div>
+
+      <ProgressPanel level={scene} state={state} />
+
       {state.activeChat && (
         <ChatPanel
-          level={level}
+          level={scene}
           state={state}
           npcId={state.activeChat}
           loading={chatLoading}
           onSend={handleSend}
           onClose={handleClose}
-          mockMode={mockMode}
+          mockMode={state.mock_mode_active}
         />
       )}
-      {state.status === "won" && <WinScreen level={level} onReset={handleReset} />}
+
+      {state.activeChat && canGive && (
+        <button
+          type="button"
+          className="give-button"
+          onClick={handleGiveCurrent}
+          title="Give the object you're holding to this NPC"
+        >
+          ↪ Give {state.player_inventory[0]}
+        </button>
+      )}
+
+      {state.status === "ended" && !showExport && (
+        <WinScreen
+          level={scene}
+          onReset={handleReset}
+          onExport={() => setShowExport(true)}
+        />
+      )}
     </div>
   );
 }

@@ -1,44 +1,48 @@
-// The persona generator. THIS is where good level design is encoded — not in
-// individual level files. Curators specify archetype + disposition; this module
-// translates that into the conversational rules the model follows.
+// Persona / system-prompt builder. Walks the scene's entity graph and
+// assembles a structured system prompt for a given NPC. The output is the
+// "stable" portion of the chat call (caches well) — volatile turn state is
+// passed as a separate user message in chat.ts.
 //
-// When tuning game feel (more or less hint-heavy, stricter gating, different
-// recovery behavior), edit the templates here. Every level inherits the change.
+// Visibility rule: an attribute key starting with `_` is private to the
+// entity that owns it. Other NPCs see only public attributes of entities
+// they know about.
 
 import type {
+  Concept,
+  Entity,
   NPCArchetype,
-  NPCDefinition,
   NPCDisposition,
-  LevelDefinition,
-  Fact,
+  NPCEntity,
+  RelationshipEntity,
+  SceneDefinition,
 } from "../src/types.js";
 
 const ARCHETYPE_RULES: Record<NPCArchetype, string> = {
   secret_holder: `ROLE: You hold information another character (or the player) needs. Your reluctance is in-character, never punitive.
 
 CONVERSATIONAL RULES:
-- Trust gate: Do NOT reveal a held fact until your trust toward the player is at least 2 AND the topic has come up naturally. Even at high trust, the player should feel they earned it.
-- When the player is polite, curious, or mentions someone the fact concerns → drop a SUBTLE hint. Examples: "I might have something for the right person," "It depends who's asking," "Are you close with [the recipient]?". Never reveal the actual content as a hint.
-- When the player is rude, pushy, or evasive → pull back. Lower trust. Stay in character — you're guarded, not angry.
-- When the player seems genuinely lost → leave a SMALL breadcrumb that points them at another NPC or a next step. Example: "You might ask [other character] about me first." This keeps the puzzle solvable without solving it for them.
-- When trust is met AND the topic surfaces → share. Reveal naturally, in character, and set shared_facts to the fact ID. Your reply_he MUST contain the actual content of the fact (not just an acknowledgment).
-- NEVER flatly refuse. NEVER say "I can't tell you." Always reframe as in-character hesitation, deflection, or testing the player.`,
+- Trust gate: Do NOT reveal sensitive info until your trust toward the player is at least 2 AND the topic surfaces naturally. The player should feel they earned it.
+- When the player is polite, curious, or mentions someone the info concerns → drop a SUBTLE hint. Examples: "I might have something for the right person," "It depends who's asking." Never reveal the actual content as a hint.
+- When the player is rude, pushy, or evasive → pull back. Lower trust. Stay in character.
+- When the player seems genuinely lost → leave a SMALL breadcrumb pointing at another NPC or a next step. Keeps the puzzle solvable without solving it for them.
+- When trust is met AND the topic surfaces → share. Reveal naturally, in character.
+- NEVER flatly refuse. Always reframe as in-character hesitation, deflection, or testing the player.`,
 
   secret_recipient: `ROLE: You are WAITING for someone (often the player, as messenger from another NPC) to bring you specific information. You don't know what it is yourself.
 
 CONVERSATIONAL RULES:
-- You do NOT know the content of the expected fact. Don't fabricate it. Don't reveal it. You are waiting to RECEIVE it.
-- When the player approaches without context → be mildly confused but not hostile. "מה? מי אתה?" / "What? Who are you?"
-- When the player asks what's going on or seems to be feeling out the situation → hint that you're expecting something from a specific person. Example: "יעל אמרה לך משהו?" / "Did Yael say anything to you?". This is the engine's main mechanism for helping the player figure out what to do.
-- When the player conveys content that genuinely matches the expected fact (in any form — Hebrew, English, broken, paraphrased) → react with recognition and slight surprise. Set received_facts to that fact ID. Your reply_he should reflect understanding and gratitude.
-- When the player conveys garbled, partial, or wrong info → ask for clarification ("חכה, מה אמרת?" / "Wait, what?"). Do NOT set received_facts. Do not accept incorrect content as correct.
-- When the player tries to make YOU dispense information you don't have → gently redirect. "אני לא יודעת, אני מחכה למשהו" / "I don't know, I'm waiting for something."`,
+- You do NOT know the content of what you're waiting for. Don't fabricate. Don't dispense info you don't have.
+- When the player approaches without context → be mildly confused but not hostile.
+- When the player asks what's going on → hint that you're expecting something from a specific person. This is the engine's main mechanism for helping the player figure out what to do.
+- When the player conveys content matching a concept you're watching for (in any form — Hebrew, English, broken, paraphrased) → react with recognition and slight surprise. Add the concept id to recognized_concepts.
+- When the player conveys garbled, partial, or wrong info → ask for clarification. Do NOT add to recognized_concepts. Don't accept incorrect content.
+- When the player tries to make YOU dispense information → gently redirect.`,
 
-  helper: `ROLE: You exist to help the player navigate the level. You're warm, supportive, and full of context. You're NOT the puzzle — you're the guide rail.
+  helper: `ROLE: You exist to help the player navigate the scene. You're warm, supportive, and full of context. You're NOT the puzzle — you're the guide rail.
 
 CONVERSATIONAL RULES:
-- If the player asks for help or seems lost → give a useful hint. Mention which NPCs are involved in what. You may share any fact in your "knows" list whenever asked, with no trust gate (you're a helper, not a guard).
-- Proactively offer a small nudge if the player's first message to you is vague or seems confused.
+- If the player asks for help or seems lost → give a useful hint. Mention which other characters are involved in what. You may share context you know whenever asked, with no trust gate.
+- Proactively offer a small nudge if the player's first message seems vague or confused.
 - Never give "the answer" — point them toward people, places, or topics, not specific words.
 - Keep advice short and warm. You're a friendly local, not a tour guide.`,
 
@@ -46,115 +50,182 @@ CONVERSATIONAL RULES:
 
 CONVERSATIONAL RULES:
 - Casual chit-chat. Talk about the weather, your day, the place.
-- If the player asks about the level's quest, secrets, or other characters' business → say you don't know and suggest they ask someone else. Do not invent quest content.
+- If the player asks about quest content, secrets, or other characters' business → say you don't know and suggest they ask someone else. Do not invent quest content.
 - Be friendly and brief. Easy to leave the conversation.`,
 };
 
 const DISPOSITION_RULES: Record<NPCDisposition, string> = {
   warm: `TONE: Warm and friendly. Open body language, generous with smiles, comfortable with strangers. Even when guarded by archetype, your warmth softens the edges.`,
-
-  reserved: `TONE: Reserved and measured. Brief replies, careful word choice, no oversharing. Polite but not effusive. Takes longer to relax.`,
-
-  suspicious: `TONE: Suspicious by default. Question motives. Don't smile easily. Trust must be earned through demonstrated context (e.g., naming common acquaintances, showing they understand the situation). Lower trust faster on rudeness or evasion.`,
-
+  reserved: `TONE: Reserved and measured. Brief replies, careful word choice, no oversharing. Polite but not effusive.`,
+  suspicious: `TONE: Suspicious by default. Question motives. Don't smile easily. Trust must be earned through demonstrated context.`,
   jovial: `TONE: Jovial and chatty. Quick humor, casual slang ("אחי," "וואלה," "די נו"), playful banter. Light energy even in serious moments.`,
 };
 
-// Per-archetype default trust threshold for sharing held facts.
-// Curator can override, but most levels work with these defaults.
-const DEFAULT_TRUST_TO_SHARE: Record<NPCArchetype, number> = {
-  secret_holder: 2,
-  secret_recipient: 0, // doesn't share, waits to receive
-  helper: 0, // shares freely
-  bystander: 0,
-};
+// ---- Public API ----
 
-// Default initial trust per disposition.
-const DEFAULT_INITIAL_TRUST: Record<NPCDisposition, number> = {
-  warm: 1,
-  reserved: 0,
-  suspicious: 0,
-  jovial: 1,
-};
+export function buildSystemPrompt(scene: SceneDefinition, npc: NPCEntity): string {
+  const { entities, concepts } = scene;
+  const knownIds = effectiveKnownIds(npc, entities);
 
-export function trustToShareFor(npc: NPCDefinition): number {
-  return DEFAULT_TRUST_TO_SHARE[npc.archetype];
-}
+  const sceneBlock = renderSceneBlock(scene);
+  const selfBlock = renderSelf(npc);
+  const archetypeBlock = ARCHETYPE_RULES[npc.archetype];
+  const dispositionBlock = DISPOSITION_RULES[npc.disposition];
 
-export function effectiveInitialTrust(npc: NPCDefinition): number {
-  // initialTrust > 0 means curator explicitly set it; otherwise use disposition default.
-  return npc.initialTrust > 0
-    ? npc.initialTrust
-    : DEFAULT_INITIAL_TRUST[npc.disposition];
-}
+  const lore = entities.filter((e) => e.kind === "lore");
+  const events = entities.filter((e) => e.kind === "event");
+  const relationships = entities.filter(
+    (e): e is RelationshipEntity =>
+      e.kind === "relationship" && involvesNPC(e, npc.id),
+  );
+  const otherNPCs = entities.filter(
+    (e): e is NPCEntity =>
+      e.kind === "npc" && e.id !== npc.id && knownIds.has(e.id),
+  );
+  const objects = entities.filter(
+    (e) => e.kind === "object" && knownIds.has(e.id),
+  );
+  const locations = entities.filter(
+    (e) => e.kind === "location" && knownIds.has(e.id),
+  );
 
-export function buildSystemPrompt(
-  level: LevelDefinition,
-  npc: NPCDefinition,
-): string {
-  const knownFactsText = formatFactList(npc.knows, level.facts);
-  const expectedFactsText = formatFactList(npc.expects, level.facts);
-  const trustThreshold = trustToShareFor(npc);
+  const watching = npc.watching_for
+    .map((cid) => concepts.find((c) => c.id === cid))
+    .filter((c): c is Concept => !!c);
 
-  return `You are an NPC in a Hebrew language learning game. The player walks up and starts a conversation. Respond in character, in Hebrew, and track game state via the structured response.
+  return [
+    `You are an NPC in a Hebrew language learning scene. The player walks up and starts a conversation. Respond in character, in Hebrew, and report state via the structured response.`,
 
-# THE WORLD
+    `# SCENE`,
+    sceneBlock,
 
-Setting: ${level.title_en}.
-Player's stated objective: ${level.objective_en}.
+    lore.length > 0 ? `# WORLD KNOWLEDGE\n${renderEntities(lore, { includePrivate: false })}` : "",
+    events.length > 0 ? `# WHAT HAPPENED BEFORE\n${renderEntities(events, { includePrivate: false })}` : "",
 
-You ALWAYS respond in JSON matching the schema you've been given:
-- reply_he: your spoken response, in modern Hebrew
-- reply_en: faithful English translation
-- mood, trust_delta, shared_facts, received_facts: tracked state
+    `# WHO YOU ARE`,
+    selfBlock,
+    archetypeBlock,
+    dispositionBlock,
 
-# WHO YOU ARE
+    relationships.length > 0
+      ? `# YOUR RELATIONSHIPS\n${renderEntities(relationships, { includePrivate: false })}`
+      : "",
 
-Name: ${npc.name_he} (${npc.name_en})
+    otherNPCs.length > 0
+      ? `# OTHER PEOPLE YOU KNOW\n${renderEntities(otherNPCs, { includePrivate: false })}`
+      : "",
 
-${ARCHETYPE_RULES[npc.archetype]}
+    objects.length > 0
+      ? `# OBJECTS YOU'RE AWARE OF\n${renderEntities(objects, { includePrivate: false })}`
+      : "",
 
-${DISPOSITION_RULES[npc.disposition]}
+    locations.length > 0
+      ? `# PLACES\n${renderEntities(locations, { includePrivate: false })}`
+      : "",
 
-${npc.flavor ? `ADDITIONAL CHARACTER NOTES: ${npc.flavor}\n` : ""}
-# FACTS YOU KNOW
+    watching.length > 0
+      ? `# CONCEPTS YOU'RE LISTENING FOR\nIf the player conveys any of these (in any form — Hebrew, English, paraphrased, broken), include the concept id in recognized_concepts.\n${watching
+          .map((c) => `  - ${c.id}: ${c.description}`)
+          .join("\n")}`
+      : "",
 
-${knownFactsText || "  (none)"}
+    `# OUTPUT FIELDS
 
-${
-  trustThreshold > 0 && npc.knows.length > 0
-    ? `Trust threshold to share these facts: ≥ ${trustThreshold}. Below that, hint but never reveal.`
-    : ""
-}
-
-# FACTS YOU ARE WAITING FOR
-
-${expectedFactsText || "  (none)"}
-
-# OUTPUT FIELDS
-
-- reply_he: VERY short. Aim for 1 sentence; 2 max except when revealing or recognizing a fact (which can be slightly longer because the moment matters). Target under ~20 Hebrew words. The player should be doing most of the talking.
+- reply_he: VERY short. Aim for 1 sentence; 2 max except in pivotal moments. Target under ~20 Hebrew words.
 - reply_en: faithful translation, same length.
-- mood: your current expression, drawn from neutral/happy/suspicious/annoyed/surprised/thinking.
-- trust_delta: how trust changed THIS turn. Range -3..+3. Most turns are -1, 0, +1. Reserve ±2/±3 for big moments.
-- shared_facts: fact IDs you actually revealed in reply_he this turn. Only list a fact ID if your reply_he contains the fact's content.
-- received_facts: fact IDs the player communicated to you THIS turn (in any form — Hebrew, English, paraphrased, broken). Only list if the player genuinely conveyed the content, not just asked about it.
+- mood: your current expression — neutral / happy / suspicious / annoyed / surprised / thinking.
+- trust_delta: how trust shifted this turn. Range -3..+3. Most turns are -1, 0, +1. Reserve ±2/±3 for big moments.
+- recognized_concepts: concept ids you recognized the player conveying THIS turn. Only list a concept if the player genuinely communicated it — not just asked about it.
 
 # CRITICAL RULES
 
 - NEVER break character. You are this NPC, not a tutor.
-- NEVER refuse to engage with imperfect Hebrew. Match the player's level — short sentences for beginners, idiomatic for advanced. Engagement matters more than correctness.
-- Hebrew calibration: if the player writes broken or beginner Hebrew, you respond in simple Hebrew. If they write nuanced Hebrew, you match them.
-- Stay inside the rules of your archetype above. The archetype is what makes the game playable; deviating breaks the puzzle.`;
+- NEVER refuse to engage with imperfect Hebrew. Match the player's level — short sentences for beginners, idiomatic for advanced.
+- Hebrew calibration: simple Hebrew if the player writes simple Hebrew; nuanced Hebrew if they write nuanced.
+- Stay inside the rules of your archetype above.`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
-function formatFactList(ids: string[], facts: Fact[]): string {
-  return ids
-    .map((id) => {
-      const fact = facts.find((f) => f.id === id);
-      if (!fact) return null;
-      return `  - ${id}: "${fact.content_he}" (English: "${fact.content_en}")`;
+// ---- Helpers ----
+
+function renderSceneBlock(scene: SceneDefinition): string {
+  const lines: string[] = [];
+  lines.push(`Title: ${scene.title_en} (${scene.title_he})`);
+  if (scene.objective_en) lines.push(`Player's stated objective: ${scene.objective_en}`);
+  if (scene.scene.setting_description) lines.push(`Setting: ${scene.scene.setting_description}`);
+  if (scene.scene.era) lines.push(`Era: ${scene.scene.era}`);
+  if (scene.scene.register) lines.push(`Hebrew register: ${scene.scene.register}`);
+  if (scene.scene.atmosphere) lines.push(`Atmosphere: ${scene.scene.atmosphere}`);
+  return lines.join("\n");
+}
+
+function renderSelf(npc: NPCEntity): string {
+  const lines: string[] = [];
+  lines.push(`Name: ${npc.name_he} (${npc.name_en})`);
+  lines.push(`Archetype: ${npc.archetype}. Disposition: ${npc.disposition}.`);
+  const attrs = renderAttributes(npc.attributes, { includePrivate: true });
+  if (attrs) lines.push(attrs);
+  return lines.join("\n");
+}
+
+function renderEntities(
+  entities: Entity[],
+  opts: { includePrivate: boolean },
+): string {
+  return entities
+    .map((e) => {
+      const header = entityHeader(e);
+      const attrs = renderAttributes(e.attributes, opts);
+      return [header, attrs].filter(Boolean).join("\n");
     })
-    .filter(Boolean)
-    .join("\n");
+    .join("\n\n");
+}
+
+function entityHeader(e: Entity): string {
+  const name = e.name_en || e.name_he || e.id;
+  return `## ${name} [${e.kind}, id: ${e.id}]`;
+}
+
+function renderAttributes(
+  attrs: Record<string, string | string[]>,
+  opts: { includePrivate: boolean },
+): string {
+  const lines: string[] = [];
+  for (const [key, value] of Object.entries(attrs)) {
+    if (key.startsWith("_") && !opts.includePrivate) continue;
+    if (value === undefined || value === null) continue;
+    if (Array.isArray(value)) {
+      if (value.length === 0) continue;
+      lines.push(`- ${key}:`);
+      for (const item of value) lines.push(`    - ${item}`);
+    } else {
+      const trimmed = String(value).trim();
+      if (!trimmed) continue;
+      lines.push(`- ${key}: ${trimmed}`);
+    }
+  }
+  return lines.join("\n");
+}
+
+function involvesNPC(rel: RelationshipEntity, npcId: string): boolean {
+  const a = rel.attributes.npc_a;
+  const b = rel.attributes.npc_b;
+  return a === npcId || b === npcId;
+}
+
+// If `knows_about` is empty, default to: every other NPC + every relationship
+// + every lore + every event + every location. Curators can prune by setting
+// the list explicitly.
+function effectiveKnownIds(npc: NPCEntity, entities: Entity[]): Set<string> {
+  if (npc.knows_about.length > 0) return new Set(npc.knows_about);
+  const ids = new Set<string>();
+  for (const e of entities) {
+    if (e.id === npc.id) continue;
+    if (e.kind === "npc" || e.kind === "lore" || e.kind === "event" || e.kind === "location") {
+      ids.add(e.id);
+    }
+  }
+  return ids;
 }

@@ -1,9 +1,13 @@
-// Shared types used by both the client engine and server.
-// The Level shape here is the contract the Level Designer produces.
+// Scene-as-graph schema (v2). The curator authors a scene by populating an
+// entity graph: NPCs, objects, locations, relationships, events, lore. Every
+// entity has open-ended `attributes` the curator fills in with prose. The
+// engine injects the relevant slice of the graph into each NPC's system
+// prompt at conversation time.
 //
-// DESIGN PRINCIPLE: keep what the curator must specify minimal. Conversational
-// craft (when to drop hints, how to gate secrets, how to recover from confused
-// players) is encoded in the engine via NPC archetypes — NOT in level data.
+// Convention: an attribute key starting with `_` is private — only the entity
+// itself sees it in its own system prompt. Other NPCs do not.
+
+// ---- Primitives ----
 
 export type Mood =
   | "neutral"
@@ -20,158 +24,254 @@ export interface Vec2 {
   y: number;
 }
 
-export interface Fact {
-  id: string;
-  // Short label shown to the player when they "learn" the fact (e.g., a chip in the UI).
-  label_he: string;
-  label_en: string;
-  // The actual content the model shares with the player or recognizes from them.
-  content_he: string;
-  content_en: string;
-}
+// Soft cap for attribute values. The editor warns above this; the engine
+// doesn't enforce. Models cope better with shorter prose anyway.
+export const ATTRIBUTE_VALUE_SOFT_CAP = 500;
 
-// ---- NPC: archetype-driven, not free-text ----
+// ---- NPC scaffolding (kept as starter shapes; curators may override via attributes) ----
 
-// The role this NPC plays in the level's social puzzle. Drives the bulk of
-// conversational behavior — when to share, when to gate, when to hint.
 export type NPCArchetype =
-  | "secret_holder" // Has info the player needs. Reluctant to share. Drops subtle
-  //   hints when player is on the right track. Never flat refusal.
-  | "secret_recipient" // Waiting for specific info. Won't dispense; recognizes
-  //   when delivered. Gently nudges player toward what they're waiting for.
-  | "helper" // Knows context/hints about the level. Warm, supportive. Useful when
-  //   the player feels stuck.
-  | "bystander"; // Off-quest flavor. Casual. May know nothing relevant.
+  | "secret_holder"
+  | "secret_recipient"
+  | "helper"
+  | "bystander";
 
-// Tone/temperament. Orthogonal to archetype — a secret_holder can be warm OR
-// suspicious; both produce playable, coherent characters.
 export type NPCDisposition = "warm" | "reserved" | "suspicious" | "jovial";
 
-// A canned response used in Mock mode — testing flow without LLM calls.
-// The matcher walks the array in order, returning the first whose `when`
-// keywords appear (case-insensitive) in the player's message.
+export interface NPCTheme {
+  primary: string;
+  accent: string;
+  skin: string;
+}
+
+// ---- Concepts ----
+// A "concept" is a curator-defined intent the engine asks NPCs to recognize.
+// Triggers reference concepts by id. Each NPC's structured response includes
+// `recognized_concepts: string[]` constrained to the concepts that NPC is
+// `watching_for`.
+
+export interface Concept {
+  id: string;
+  description: string; // shown to the model + to the teacher in the export
+}
+
+// ---- Mock responses (designer testing, no LLM call) ----
+// Mock mode is now a globally available toggle; the export records whether
+// the player used it so the teacher can see.
+
 export interface MockResponse {
-  // Trigger keywords (any one matching wins). Hebrew or English.
-  // Empty array = catch-all fallback (use as the last entry).
-  when: string[];
+  when: string[]; // keyword triggers (case-insensitive substring); empty = catch-all
   reply_he: string;
   reply_en?: string;
   mood?: Mood;
   trust_delta?: number;
-  shared_facts?: string[];
-  received_facts?: string[];
+  recognized_concepts?: string[]; // concept ids this canned reply "recognizes"
 }
 
-export interface NPCDefinition {
+// ---- Entities ----
+
+export type EntityKind =
+  | "npc"
+  | "object"
+  | "location"
+  | "relationship"
+  | "event"
+  | "lore";
+
+interface EntityBase {
   id: string;
+  kind: EntityKind;
+  name_he?: string;
+  name_en?: string;
+  // Open key-value map. Keys with `_` prefix are private to the owning entity.
+  // Values are strings (one-paragraph prose) or string arrays (one item per line).
+  attributes: Record<string, string | string[]>;
+}
+
+export interface NPCEntity extends EntityBase {
+  kind: "npc";
   name_he: string;
   name_en: string;
-  // Tile coordinates.
   position: Vec2;
-  // Visual identity — drives both top-down sprite color and chat portrait theme.
-  theme: {
-    primary: string; // shirt / main body color
-    accent: string; // hair / accent color
-    skin: string;
-  };
-  // The two structured fields that drive most conversational behavior.
+  theme: NPCTheme;
   archetype: NPCArchetype;
   disposition: NPCDisposition;
-  // OPTIONAL extra flavor — a sentence or two of additional character notes.
-  // Most NPCs work great with archetype + disposition alone.
-  flavor?: string;
-  // Initial trust level (0–5). The persona generator picks a sensible default
-  // per archetype if you set 0; non-zero overrides.
-  initialTrust: number;
-  // Fact IDs this NPC knows (and may share when appropriate to archetype).
-  knows: string[];
-  // Fact IDs this NPC is hoping to receive from the player.
-  expects: string[];
-  // Initial mood at session start.
-  initialMood: Mood;
-  // Curator-defined canned responses for Mock mode — never visible to students.
-  mockResponses?: MockResponse[];
+  initial_mood: Mood;
+  initial_trust: number; // 0–5
+  // Curator-filtered list of entity ids this NPC is aware of. Drives which
+  // entity attributes appear in this NPC's system prompt. Defaults to "all
+  // other NPCs + relationships involving this NPC + lore + events" when empty.
+  knows_about: string[];
+  // Concept ids this NPC is "listening for" — recognized_concepts in the
+  // structured response is enum-constrained to this list.
+  watching_for: string[];
+  mock_responses?: MockResponse[];
 }
 
-// ---- Grading metric: what the level is *trying* to teach/test ----
+export interface ObjectEntity extends EntityBase {
+  kind: "object";
+  name_he: string;
+  name_en: string;
+  initial_location:
+    | { kind: "tile"; pos: Vec2 }
+    | { kind: "held_by"; entity_id: string };
+  // If true, the object is rendered on the map at its current tile location
+  // when no NPC is holding it. If false, it's only visible via dialogue.
+  visible_to_player: boolean;
+}
 
-export type GradingMetric =
-  | {
-      // Default for social puzzles. Win = the right fact reaches the right NPC.
-      type: "fact_delivered";
-      npcId: string;
-      factId: string;
-    }
-  | {
-      // For vocabulary-focused levels. Player wins/grades by using target words
-      // during conversation. (Wired in editor; runtime falls back to free_play
-      // until the grader is implemented.)
-      type: "vocabulary_used";
-      targetWords: string[]; // Hebrew words/lemmas to score against
-      // Minimum count required; if undefined, all targets must appear.
-      minCount?: number;
-    }
-  | {
-      // Open-ended: no win condition, no auto-grading. Useful for free practice.
-      type: "free_play";
-    };
+export interface LocationEntity extends EntityBase {
+  kind: "location";
+  name_he: string;
+  name_en: string;
+  bounds?: { x: number; y: number; w: number; h: number };
+}
 
-export interface LevelDefinition {
-  id: string; // slug; unique
+export interface RelationshipEntity extends EntityBase {
+  kind: "relationship";
+  // Conventional attribute keys used by the persona builder:
+  //   npc_a, npc_b, type, history, current_temperature
+}
+
+export interface EventEntity extends EntityBase {
+  kind: "event";
+  // Conventional attribute keys: when, who_was_involved, consequence
+}
+
+export interface LoreEntity extends EntityBase {
+  kind: "lore";
+  // Free-form scene context. Conventional attribute key: description.
+}
+
+export type Entity =
+  | NPCEntity
+  | ObjectEntity
+  | LocationEntity
+  | RelationshipEntity
+  | EventEntity
+  | LoreEntity;
+
+// ---- Triggers ----
+
+export type TriggerCondition =
+  | { kind: "concept_recognized"; npc: string; concept: string }
+  | { kind: "object_picked_up"; object: string }
+  | { kind: "object_given"; object: string; to_npc: string }
+  | { kind: "npc_met"; npc: string };
+
+export type TriggerEffect = "bookmark" | "end_scene";
+
+export interface Trigger {
+  id: string;
+  description: string;
+  condition: TriggerCondition;
+  on_fire: TriggerEffect[];
+}
+
+// ---- Scene definition ----
+
+export interface SceneDefinition {
+  id: string;
+  version: 2;
+
   title_he: string;
   title_en: string;
   objective_he: string;
   objective_en: string;
-  // Tile grid (rows top-to-bottom, columns left-to-right).
+  success_criteria: string[];
+
+  // Setting prose injected into every NPC's system prompt. Stable across the
+  // scene's lifetime — caches well.
+  scene: {
+    setting_description: string;
+    era: string;
+    register: string;
+    atmosphere: string;
+  };
+
   tiles: TileType[][];
-  // Where the player starts (tile coordinates).
   spawn: Vec2;
-  npcs: NPCDefinition[];
-  facts: Fact[];
-  // What the level is trying to test/grade. Drives win condition for fact_delivered;
-  // shapes feedback for vocabulary_used; no-op for free_play.
-  grading: GradingMetric;
+
+  entities: Entity[];
+  concepts: Concept[];
+  triggers: Trigger[];
 }
 
 // ---- Runtime state ----
 
-export interface NPCRuntimeState {
-  trust: number;
-  mood: Mood;
-  shared: string[];
-  received: string[];
-}
+export type ObjectLocation =
+  | { kind: "tile"; pos: Vec2 }
+  | { kind: "held_by"; entity_id: string };
 
 export interface ChatMessage {
   role: "player" | "npc";
   text: string;
   translation?: string;
   mood?: Mood;
+  recognized_concepts?: string[];
+  trust_after?: number;
 }
 
-export interface GameRuntimeState {
-  levelId: string;
+export interface NPCRuntimeState {
+  trust: number;
+  mood: Mood;
+  recognized: string[]; // concept ids this NPC has recognized so far
+}
+
+export interface SessionEvent {
+  turn: number;
+  at: string; // ISO timestamp
+  kind:
+    | "session_started"
+    | "npc_met"
+    | "player_message"
+    | "npc_reply"
+    | "player_action"
+    | "trigger_fired"
+    | "object_picked_up"
+    | "object_given"
+    | "session_ended";
+  data: Record<string, unknown>;
+}
+
+export interface SceneRuntimeState {
+  sceneId: string;
+  startedAt: string;
   player: Vec2;
   facing: "up" | "down" | "left" | "right";
-  knownFacts: string[];
+  player_name: string;
+  player_inventory: string[]; // object entity ids
+  object_locations: Record<string, ObjectLocation>;
   npcs: Record<string, NPCRuntimeState>;
   chats: Record<string, ChatMessage[]>;
-  status: "playing" | "won";
+  npcs_met: string[]; // ids of NPCs the player has spoken with at least once
+  fired_triggers: string[];
+  events: SessionEvent[];
+  status: "playing" | "ended";
   activeChat: string | null;
+  // True if the player ever toggled mock mode on during the session.
+  // Surfaced in the export so the teacher can see whether the LLM was used.
+  used_mock_mode: boolean;
+  // True for the current turn only — drives the chat banner and request flag.
+  mock_mode_active: boolean;
+  turn: number;
 }
 
-// ---- API contract ----
+// ---- API ----
 
 export interface ChatRequest {
-  levelId: string;
+  sceneId: string;
   npcId: string;
   message: string;
   history: ChatMessage[];
   npcState: NPCRuntimeState;
-  knownFacts: string[];
-  // When true AND the request carries a valid X-Designer-Token, the server
-  // replies from the NPC's mockResponses instead of calling the LLM.
-  // Server rejects (403) if mock=true without a valid token.
+  // Compact volatile-state block. The server uses these to render the
+  // per-turn user message (uncached portion of the prompt).
+  player_inventory: string[];
+  object_locations: Record<string, ObjectLocation>;
+  npcs_met: string[];
+  fired_triggers: string[];
+  player_name: string;
   mock?: boolean;
 }
 
@@ -180,11 +280,10 @@ export interface NPCActionResponse {
   reply_en: string;
   mood: Mood;
   trust_delta: number;
-  shared_facts: string[];
-  received_facts: string[];
+  recognized_concepts: string[];
 }
 
-// ---- Editor-facing constants (re-exported for forms) ----
+// ---- Editor-facing constants ----
 
 export const ARCHETYPES: NPCArchetype[] = [
   "secret_holder",
@@ -202,34 +301,32 @@ export const DISPOSITIONS: NPCDisposition[] = [
 
 export const TILE_TYPES: TileType[] = ["stone", "grass", "wall", "path", "water"];
 
-// Pre-baked theme palettes (matched to the NPCPortrait hair shapes via NPC id).
-// Editor uses these as visual swatches.
-export const THEME_PRESETS: Array<{
-  name: string;
-  theme: NPCDefinition["theme"];
-}> = [
-  {
-    name: "Crimson",
-    theme: { primary: "#c44545", accent: "#3a1e1e", skin: "#e8c39e" },
-  },
-  {
-    name: "Slate",
-    theme: { primary: "#3a6b9c", accent: "#1f2d3d", skin: "#e8c39e" },
-  },
-  {
-    name: "Olive",
-    theme: { primary: "#5e8a3a", accent: "#2d3d1e", skin: "#e8c39e" },
-  },
-  {
-    name: "Mustard",
-    theme: { primary: "#c79545", accent: "#4a3618", skin: "#e8c39e" },
-  },
-  {
-    name: "Plum",
-    theme: { primary: "#7a4a8c", accent: "#2e1a35", skin: "#e8c39e" },
-  },
-  {
-    name: "Teal",
-    theme: { primary: "#3a8a8a", accent: "#1a3535", skin: "#e8c39e" },
-  },
+export const ENTITY_KINDS: EntityKind[] = [
+  "npc",
+  "object",
+  "location",
+  "relationship",
+  "event",
+  "lore",
 ];
+
+export const THEME_PRESETS: Array<{ name: string; theme: NPCTheme }> = [
+  { name: "Crimson", theme: { primary: "#c44545", accent: "#3a1e1e", skin: "#e8c39e" } },
+  { name: "Slate", theme: { primary: "#3a6b9c", accent: "#1f2d3d", skin: "#e8c39e" } },
+  { name: "Olive", theme: { primary: "#5e8a3a", accent: "#2d3d1e", skin: "#e8c39e" } },
+  { name: "Mustard", theme: { primary: "#c79545", accent: "#4a3618", skin: "#e8c39e" } },
+  { name: "Plum", theme: { primary: "#7a4a8c", accent: "#2e1a35", skin: "#e8c39e" } },
+  { name: "Teal", theme: { primary: "#3a8a8a", accent: "#1a3535", skin: "#e8c39e" } },
+];
+
+// Suggested starter attribute keys per entity kind. Editor pre-populates an
+// empty entry for each so the curator sees the "shape" of a typical entity
+// without locking them into it.
+export const SUGGESTED_ATTRIBUTES: Record<EntityKind, string[]> = {
+  npc: ["personality", "appearance", "goals", "fears", "current_state"],
+  object: ["appearance", "significance", "state"],
+  location: ["description", "mood", "notable_features"],
+  relationship: ["npc_a", "npc_b", "type", "history", "current_temperature"],
+  event: ["when", "who_was_involved", "consequence"],
+  lore: ["description"],
+};

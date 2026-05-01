@@ -1,18 +1,18 @@
-import { useCallback, useEffect, useState } from "react";
-import { StartScreen } from "./pages/StartScreen";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { StartScreen, loadPlayerName } from "./pages/StartScreen";
 import { PlayScreen } from "./pages/PlayScreen";
 import { Editor } from "./pages/Editor";
 import { listLevels } from "./api/levels";
-import type { LevelDefinition } from "./types";
+import type { SceneDefinition } from "./types";
 
 type View =
   | { kind: "start" }
-  | { kind: "play"; levelId: string }
-  | { kind: "edit"; levelId: string | null }; // null = creating new
+  | { kind: "play"; sceneId: string; playerName: string }
+  | { kind: "edit"; levelId: string | null };
 
 export function App() {
   const [view, setView] = useState<View>({ kind: "start" });
-  const [levels, setLevels] = useState<LevelDefinition[]>([]);
+  const [levels, setLevels] = useState<SceneDefinition[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,6 +33,8 @@ export function App() {
     refresh();
   }, [refresh]);
 
+  const existingIds = useMemo(() => levels.map((l) => l.id), [levels]);
+
   if (loading) {
     return (
       <div className="app-loading">
@@ -45,7 +47,7 @@ export function App() {
     return (
       <div className="app-loading">
         <p className="app-error">Couldn't reach the server: {error}</p>
-        <p className="app-hint">Is `npm run dev` running both server and client?</p>
+        <p className="app-hint">Is the server running?</p>
         <button type="button" onClick={refresh}>
           Retry
         </button>
@@ -57,7 +59,9 @@ export function App() {
     return (
       <StartScreen
         levels={levels}
-        onPlay={(id) => setView({ kind: "play", levelId: id })}
+        onPlay={(id, name) =>
+          setView({ kind: "play", sceneId: id, playerName: name })
+        }
         onEdit={(id) => setView({ kind: "edit", levelId: id })}
         onNew={() => setView({ kind: "edit", levelId: null })}
         onRefresh={refresh}
@@ -68,10 +72,9 @@ export function App() {
   if (view.kind === "play") {
     return (
       <PlayScreen
-        levelId={view.levelId}
-        onExit={() => {
-          setView({ kind: "start" });
-        }}
+        sceneId={view.sceneId}
+        playerName={view.playerName}
+        onExit={() => setView({ kind: "start" })}
       />
     );
   }
@@ -79,7 +82,7 @@ export function App() {
   return (
     <Editor
       levelId={view.levelId}
-      existingIds={levels.map((l) => l.id)}
+      existingIds={existingIds}
       onSaved={async (id) => {
         await refresh();
         setView({ kind: "edit", levelId: id });
@@ -88,7 +91,13 @@ export function App() {
         await refresh();
         setView({ kind: "start" });
       }}
-      onPlayTest={(id) => setView({ kind: "play", levelId: id })}
+      onPlayTest={(id) =>
+        setView({
+          kind: "play",
+          sceneId: id,
+          playerName: loadPlayerName() || "(curator test)",
+        })
+      }
     />
   );
 }

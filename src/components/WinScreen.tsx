@@ -1,11 +1,12 @@
-import type { LevelDefinition } from "../types";
+import type { SceneDefinition } from "../types";
 
 interface Props {
-  level: LevelDefinition;
+  level: SceneDefinition;
   onReset: () => void;
+  onExport: () => void;
 }
 
-export function WinScreen({ level, onReset }: Props) {
+export function WinScreen({ level, onReset, onExport }: Props) {
   return (
     <div className="win-overlay">
       <div className="win-card">
@@ -15,9 +16,14 @@ export function WinScreen({ level, onReset }: Props) {
           {level.objective_he}
         </p>
         <p className="win-objective-en">{level.objective_en}</p>
-        <button type="button" onClick={onReset}>
-          Play again
-        </button>
+        <div className="win-actions">
+          <button type="button" className="btn-primary" onClick={onExport}>
+            Export session
+          </button>
+          <button type="button" className="btn-secondary" onClick={onReset}>
+            Play again
+          </button>
+        </div>
       </div>
     </div>
   );

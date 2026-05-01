@@ -1,16 +1,16 @@
-import type { LevelDefinition } from "../types";
+import type { SceneDefinition } from "../types";
 
-export async function listLevels(): Promise<LevelDefinition[]> {
+export async function listLevels(): Promise<SceneDefinition[]> {
   const res = await fetch("/api/levels");
   if (!res.ok) throw new Error(`list failed: ${res.status} ${await readErr(res)}`);
-  const json = (await res.json()) as { levels: LevelDefinition[] };
+  const json = (await res.json()) as { levels: SceneDefinition[] };
   return json.levels;
 }
 
-export async function getLevel(id: string): Promise<LevelDefinition> {
+export async function getLevel(id: string): Promise<SceneDefinition> {
   const res = await fetch(`/api/levels/${encodeURIComponent(id)}`);
   if (!res.ok) throw new Error(`get failed: ${res.status} ${await readErr(res)}`);
-  return (await res.json()) as LevelDefinition;
+  return (await res.json()) as SceneDefinition;
 }
 
 // Pull the server's JSON `{ error: "..." }` body if present, falling back to
@@ -29,7 +29,7 @@ async function readErr(res: Response): Promise<string> {
   }
 }
 
-export async function createLevel(level: LevelDefinition): Promise<void> {
+export async function createLevel(level: SceneDefinition): Promise<void> {
   const res = await fetch("/api/levels", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -41,7 +41,7 @@ export async function createLevel(level: LevelDefinition): Promise<void> {
   }
 }
 
-export async function updateLevel(level: LevelDefinition): Promise<void> {
+export async function updateLevel(level: SceneDefinition): Promise<void> {
   const res = await fetch(`/api/levels/${encodeURIComponent(level.id)}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },

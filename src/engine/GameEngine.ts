@@ -1,131 +1,361 @@
 import type {
-  GameRuntimeState,
-  LevelDefinition,
-  NPCActionResponse,
-  NPCRuntimeState,
   ChatMessage,
+  Entity,
+  NPCActionResponse,
+  NPCEntity,
+  NPCRuntimeState,
+  ObjectEntity,
+  ObjectLocation,
+  SceneDefinition,
+  SceneRuntimeState,
+  SessionEvent,
+  Trigger,
 } from "../types";
 
-export const TILE_SIZE = 40; // pixels per tile
+export const TILE_SIZE = 40;
 
-export function initialState(level: LevelDefinition): GameRuntimeState {
-  const npcs: Record<string, NPCRuntimeState> = {};
+export function npcs(scene: SceneDefinition): NPCEntity[] {
+  return scene.entities.filter((e): e is NPCEntity => e.kind === "npc");
+}
+
+export function objects(scene: SceneDefinition): ObjectEntity[] {
+  return scene.entities.filter(
+    (e): e is ObjectEntity => e.kind === "object",
+  );
+}
+
+export function entityById<T extends Entity = Entity>(
+  scene: SceneDefinition,
+  id: string,
+): T | undefined {
+  return scene.entities.find((e) => e.id === id) as T | undefined;
+}
+
+export function initialState(
+  scene: SceneDefinition,
+  playerName: string,
+): SceneRuntimeState {
+  const npcStates: Record<string, NPCRuntimeState> = {};
   const chats: Record<string, ChatMessage[]> = {};
-  for (const npc of level.npcs) {
-    npcs[npc.id] = {
-      trust: npc.initialTrust,
-      mood: npc.initialMood,
-      shared: [],
-      received: [],
+  for (const npc of npcs(scene)) {
+    npcStates[npc.id] = {
+      trust: npc.initial_trust,
+      mood: npc.initial_mood,
+      recognized: [],
     };
     chats[npc.id] = [];
   }
 
+  const object_locations: Record<string, ObjectLocation> = {};
+  for (const obj of objects(scene)) {
+    object_locations[obj.id] = obj.initial_location;
+  }
+
+  const startedAt = new Date().toISOString();
+  const events: SessionEvent[] = [
+    {
+      turn: 0,
+      at: startedAt,
+      kind: "session_started",
+      data: { sceneId: scene.id, playerName },
+    },
+  ];
+
   return {
-    levelId: level.id,
+    sceneId: scene.id,
+    startedAt,
     player: {
-      x: level.spawn.x * TILE_SIZE + TILE_SIZE / 2,
-      y: level.spawn.y * TILE_SIZE + TILE_SIZE / 2,
+      x: scene.spawn.x * TILE_SIZE + TILE_SIZE / 2,
+      y: scene.spawn.y * TILE_SIZE + TILE_SIZE / 2,
     },
     facing: "down",
-    knownFacts: [],
-    npcs,
+    player_name: playerName,
+    player_inventory: [],
+    object_locations,
+    npcs: npcStates,
     chats,
+    npcs_met: [],
+    fired_triggers: [],
+    events,
     status: "playing",
     activeChat: null,
+    used_mock_mode: false,
+    mock_mode_active: false,
+    turn: 0,
   };
 }
 
-// Apply an NPC's structured response to runtime state. Returns updated state.
-// Pure function — does not mutate input.
-export function applyNPCResponse(
-  state: GameRuntimeState,
-  level: LevelDefinition,
+// ---- Chat lifecycle ----
+
+export function openChat(
+  state: SceneRuntimeState,
   npcId: string,
-  action: NPCActionResponse,
-): GameRuntimeState {
-  const npcState = state.npcs[npcId];
-  if (!npcState) return state;
-
-  // Clamp trust to [0, 5].
-  const newTrust = Math.max(0, Math.min(5, npcState.trust + action.trust_delta));
-
-  // Append newly shared facts to NPC's record AND to player's known facts.
-  const newShared = [...new Set([...npcState.shared, ...action.shared_facts])];
-  const newKnown = [...new Set([...state.knownFacts, ...action.shared_facts])];
-
-  // Append received facts to NPC's record.
-  const newReceived = [...new Set([...npcState.received, ...action.received_facts])];
-
-  const updatedNpc: NPCRuntimeState = {
-    trust: newTrust,
-    mood: action.mood,
-    shared: newShared,
-    received: newReceived,
-  };
-
-  const updatedChats = {
-    ...state.chats,
-    [npcId]: [
-      ...state.chats[npcId],
-      {
-        role: "npc" as const,
-        text: action.reply_he,
-        translation: action.reply_en,
-        mood: action.mood,
-      },
-    ],
-  };
-
-  const updated: GameRuntimeState = {
+): SceneRuntimeState {
+  const justMet = !state.npcs_met.includes(npcId);
+  const events: SessionEvent[] = justMet
+    ? [
+        ...state.events,
+        {
+          turn: state.turn,
+          at: new Date().toISOString(),
+          kind: "npc_met",
+          data: { npc: npcId },
+        },
+      ]
+    : state.events;
+  return {
     ...state,
-    knownFacts: newKnown,
-    npcs: { ...state.npcs, [npcId]: updatedNpc },
-    chats: updatedChats,
+    activeChat: npcId,
+    npcs_met: justMet ? [...state.npcs_met, npcId] : state.npcs_met,
+    events,
   };
+}
 
-  return { ...updated, status: checkWin(updated, level) };
+export function closeChat(state: SceneRuntimeState): SceneRuntimeState {
+  return { ...state, activeChat: null };
 }
 
 export function appendPlayerMessage(
-  state: GameRuntimeState,
+  state: SceneRuntimeState,
   npcId: string,
   text: string,
-): GameRuntimeState {
+): SceneRuntimeState {
+  const turn = state.turn + 1;
   return {
     ...state,
+    turn,
     chats: {
       ...state.chats,
       [npcId]: [...state.chats[npcId], { role: "player", text }],
     },
+    events: [
+      ...state.events,
+      {
+        turn,
+        at: new Date().toISOString(),
+        kind: "player_message",
+        data: { to: npcId, text_he: text },
+      },
+    ],
   };
 }
 
-export function checkWin(
-  state: GameRuntimeState,
-  level: LevelDefinition,
-): "playing" | "won" {
-  // Win condition is derived from the grading metric. Only fact_delivered has
-  // an autodetectable win at runtime today; vocabulary_used and free_play don't
-  // auto-win during play (a future grader pass would handle vocabulary scoring).
-  switch (level.grading.type) {
-    case "fact_delivered": {
-      const npc = state.npcs[level.grading.npcId];
-      if (!npc) return state.status;
-      return npc.received.includes(level.grading.factId)
-        ? "won"
-        : state.status;
-    }
-    case "vocabulary_used":
-    case "free_play":
-      return state.status;
+export function applyNPCResponse(
+  state: SceneRuntimeState,
+  scene: SceneDefinition,
+  npcId: string,
+  action: NPCActionResponse,
+): SceneRuntimeState {
+  const npcState = state.npcs[npcId];
+  if (!npcState) return state;
+
+  const newTrust = clamp(npcState.trust + action.trust_delta, 0, 5);
+  const newRecognized = unique([...npcState.recognized, ...action.recognized_concepts]);
+
+  const updatedNPC: NPCRuntimeState = {
+    trust: newTrust,
+    mood: action.mood,
+    recognized: newRecognized,
+  };
+
+  const replyEvent: SessionEvent = {
+    turn: state.turn,
+    at: new Date().toISOString(),
+    kind: "npc_reply",
+    data: {
+      from: npcId,
+      reply_he: action.reply_he,
+      reply_en: action.reply_en,
+      mood: action.mood,
+      trust_after: newTrust,
+      recognized_concepts: action.recognized_concepts,
+      mock: state.mock_mode_active,
+    },
+  };
+
+  let next: SceneRuntimeState = {
+    ...state,
+    npcs: { ...state.npcs, [npcId]: updatedNPC },
+    chats: {
+      ...state.chats,
+      [npcId]: [
+        ...state.chats[npcId],
+        {
+          role: "npc",
+          text: action.reply_he,
+          translation: action.reply_en,
+          mood: action.mood,
+          recognized_concepts: action.recognized_concepts,
+          trust_after: newTrust,
+        },
+      ],
+    },
+    events: [...state.events, replyEvent],
+  };
+
+  // Fire triggers caused by recognized concepts.
+  for (const concept of action.recognized_concepts) {
+    next = fireTriggersForConcept(next, scene, npcId, concept);
   }
+
+  return next;
 }
 
-export function openChat(state: GameRuntimeState, npcId: string): GameRuntimeState {
-  return { ...state, activeChat: npcId };
+// ---- Player actions ----
+
+export function pickUpObject(
+  state: SceneRuntimeState,
+  scene: SceneDefinition,
+  objectId: string,
+): SceneRuntimeState {
+  if (state.player_inventory.includes(objectId)) return state;
+  const turn = state.turn + 1;
+  let next: SceneRuntimeState = {
+    ...state,
+    turn,
+    player_inventory: [...state.player_inventory, objectId],
+    object_locations: {
+      ...state.object_locations,
+      [objectId]: { kind: "held_by", entity_id: "player" },
+    },
+    events: [
+      ...state.events,
+      {
+        turn,
+        at: new Date().toISOString(),
+        kind: "object_picked_up",
+        data: { object: objectId },
+      },
+    ],
+  };
+  next = fireTriggers(next, scene, (t) =>
+    t.condition.kind === "object_picked_up" && t.condition.object === objectId,
+  );
+  return next;
 }
 
-export function closeChat(state: GameRuntimeState): GameRuntimeState {
-  return { ...state, activeChat: null };
+export function giveObject(
+  state: SceneRuntimeState,
+  scene: SceneDefinition,
+  objectId: string,
+  toNpcId: string,
+): SceneRuntimeState {
+  if (!state.player_inventory.includes(objectId)) return state;
+  const turn = state.turn + 1;
+  let next: SceneRuntimeState = {
+    ...state,
+    turn,
+    player_inventory: state.player_inventory.filter((id) => id !== objectId),
+    object_locations: {
+      ...state.object_locations,
+      [objectId]: { kind: "held_by", entity_id: toNpcId },
+    },
+    events: [
+      ...state.events,
+      {
+        turn,
+        at: new Date().toISOString(),
+        kind: "object_given",
+        data: { object: objectId, to: toNpcId },
+      },
+    ],
+  };
+  next = fireTriggers(
+    next,
+    scene,
+    (t) =>
+      t.condition.kind === "object_given" &&
+      t.condition.object === objectId &&
+      t.condition.to_npc === toNpcId,
+  );
+  return next;
+}
+
+// ---- Mock mode ----
+
+export function setMockMode(
+  state: SceneRuntimeState,
+  on: boolean,
+): SceneRuntimeState {
+  return {
+    ...state,
+    mock_mode_active: on,
+    used_mock_mode: state.used_mock_mode || on,
+  };
+}
+
+// ---- Session lifecycle ----
+
+export function endSession(state: SceneRuntimeState): SceneRuntimeState {
+  if (state.status === "ended") return state;
+  return {
+    ...state,
+    status: "ended",
+    events: [
+      ...state.events,
+      {
+        turn: state.turn,
+        at: new Date().toISOString(),
+        kind: "session_ended",
+        data: {},
+      },
+    ],
+  };
+}
+
+// ---- Trigger machinery ----
+
+function fireTriggersForConcept(
+  state: SceneRuntimeState,
+  scene: SceneDefinition,
+  npcId: string,
+  concept: string,
+): SceneRuntimeState {
+  return fireTriggers(
+    state,
+    scene,
+    (t) =>
+      t.condition.kind === "concept_recognized" &&
+      t.condition.npc === npcId &&
+      t.condition.concept === concept,
+  );
+}
+
+function fireTriggers(
+  state: SceneRuntimeState,
+  scene: SceneDefinition,
+  match: (t: Trigger) => boolean,
+): SceneRuntimeState {
+  let next = state;
+  for (const t of scene.triggers) {
+    if (next.fired_triggers.includes(t.id)) continue;
+    if (!match(t)) continue;
+    next = {
+      ...next,
+      fired_triggers: [...next.fired_triggers, t.id],
+      events: [
+        ...next.events,
+        {
+          turn: next.turn,
+          at: new Date().toISOString(),
+          kind: "trigger_fired",
+          data: { trigger_id: t.id, description: t.description },
+        },
+      ],
+    };
+    if (t.on_fire.includes("end_scene")) {
+      next = endSession(next);
+    }
+  }
+  return next;
+}
+
+// ---- Utilities ----
+
+function clamp(n: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, n));
+}
+
+function unique<T>(arr: T[]): T[] {
+  return [...new Set(arr)];
 }

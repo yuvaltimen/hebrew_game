@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import type { Mood, NPCDefinition } from "../types";
+import type { Mood, NPCEntity } from "../types";
+
+type NPCDefinition = NPCEntity;
 
 interface Props {
   npc: NPCDefinition;

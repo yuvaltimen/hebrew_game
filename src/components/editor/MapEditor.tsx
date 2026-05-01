@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import type { LevelDefinition, TileType } from "../../types";
+import type {
+  NPCEntity,
+  ObjectEntity,
+  SceneDefinition,
+  TileType,
+} from "../../types";
 
 const TILE = 32;
 
@@ -22,40 +27,39 @@ const TILE_HIGHLIGHT: Record<TileType, string> = {
 export type EditorTool =
   | { kind: "paint"; tile: TileType }
   | { kind: "spawn" }
-  | { kind: "place_npc"; npcId: string };
+  | { kind: "place_entity"; entityId: string };
 
 interface Props {
-  level: LevelDefinition;
+  scene: SceneDefinition;
   tool: EditorTool;
   onTileChange: (x: number, y: number, tile: TileType) => void;
   onSpawnChange: (x: number, y: number) => void;
-  onNPCPositionChange: (npcId: string, x: number, y: number) => void;
-  // Called when an NPC is placed, to switch back to paint mode.
+  onEntityPlace: (entityId: string, x: number, y: number) => void;
   onToolChange: (tool: EditorTool) => void;
 }
 
 export function MapEditor({
-  level,
+  scene,
   tool,
   onTileChange,
   onSpawnChange,
-  onNPCPositionChange,
+  onEntityPlace,
   onToolChange,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [hover, setHover] = useState<{ x: number; y: number } | null>(null);
   const draggingRef = useRef(false);
 
-  const w = level.tiles[0]?.length ?? 0;
-  const h = level.tiles.length;
+  const w = scene.tiles[0]?.length ?? 0;
+  const h = scene.tiles.length;
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    draw(ctx, level, hover, tool);
-  }, [level, hover, tool]);
+    draw(ctx, scene, hover, tool);
+  }, [scene, hover, tool]);
 
   const tileFromEvent = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -69,15 +73,13 @@ export function MapEditor({
     if (tool.kind === "paint") {
       onTileChange(x, y, tool.tile);
     } else if (tool.kind === "spawn") {
-      // Don't allow spawning on walls/water.
-      const t = level.tiles[y][x];
+      const t = scene.tiles[y][x];
       if (t === "wall" || t === "water") return;
       onSpawnChange(x, y);
-    } else if (tool.kind === "place_npc") {
-      const t = level.tiles[y][x];
+    } else if (tool.kind === "place_entity") {
+      const t = scene.tiles[y][x];
       if (t === "wall" || t === "water") return;
-      onNPCPositionChange(tool.npcId, x, y);
-      // Switch back to paint mode after placement.
+      onEntityPlace(tool.entityId, x, y);
       onToolChange({ kind: "paint", tile: "stone" });
     }
   };
@@ -119,25 +121,23 @@ function cursorFor(tool: EditorTool): string {
 
 function draw(
   ctx: CanvasRenderingContext2D,
-  level: LevelDefinition,
+  scene: SceneDefinition,
   hover: { x: number; y: number } | null,
   tool: EditorTool,
 ) {
-  const w = level.tiles[0].length;
-  const h = level.tiles.length;
+  const w = scene.tiles[0].length;
+  const h = scene.tiles.length;
   ctx.clearRect(0, 0, w * TILE, h * TILE);
 
-  // Tiles.
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const t = level.tiles[y][x];
+      const t = scene.tiles[y][x];
       const useHighlight = (t === "stone" || t === "grass") && (x + y) % 2 === 0;
       ctx.fillStyle = useHighlight ? TILE_HIGHLIGHT[t] : TILE_COLOR[t];
       ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
     }
   }
 
-  // Grid lines (subtle).
   ctx.strokeStyle = "rgba(0, 0, 0, 0.25)";
   ctx.lineWidth = 1;
   for (let x = 0; x <= w; x++) {
@@ -153,15 +153,24 @@ function draw(
     ctx.stroke();
   }
 
-  // Spawn marker.
-  drawSpawn(ctx, level.spawn.x, level.spawn.y);
+  drawSpawn(ctx, scene.spawn.x, scene.spawn.y);
+
+  // Objects on the map (initial location).
+  for (const e of scene.entities) {
+    if (e.kind !== "object") continue;
+    const obj = e as ObjectEntity;
+    if (!obj.visible_to_player) continue;
+    if (obj.initial_location.kind !== "tile") continue;
+    drawObject(ctx, obj.initial_location.pos.x, obj.initial_location.pos.y, obj.name_he);
+  }
 
   // NPCs.
-  for (const npc of level.npcs) {
+  for (const e of scene.entities) {
+    if (e.kind !== "npc") continue;
+    const npc = e as NPCEntity;
     drawNPC(ctx, npc.position.x, npc.position.y, npc.theme.primary, npc.name_he);
   }
 
-  // Hover highlight.
   if (hover) {
     ctx.strokeStyle = hoverColor(tool);
     ctx.lineWidth = 2;
@@ -171,7 +180,7 @@ function draw(
 
 function hoverColor(tool: EditorTool): string {
   if (tool.kind === "spawn") return "rgba(255, 220, 130, 0.95)";
-  if (tool.kind === "place_npc") return "rgba(120, 220, 180, 0.95)";
+  if (tool.kind === "place_entity") return "rgba(120, 220, 180, 0.95)";
   return "rgba(255, 255, 255, 0.6)";
 }
 
@@ -210,7 +219,6 @@ function drawNPC(
   ctx.beginPath();
   ctx.arc(cx, cy, 11, 0, Math.PI * 2);
   ctx.fill();
-
   ctx.strokeStyle = "rgba(0, 0, 0, 0.6)";
   ctx.lineWidth = 1.5;
   ctx.stroke();
@@ -220,4 +228,26 @@ function drawNPC(
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(label || "?", cx, cy + 18);
+}
+
+function drawObject(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  label: string,
+) {
+  const cx = x * TILE + TILE / 2;
+  const cy = y * TILE + TILE / 2;
+  ctx.fillStyle = "#d4b54a";
+  ctx.beginPath();
+  ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(0, 0, 0, 0.6)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = "#f0e8d8";
+  ctx.font = "10px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  ctx.fillText(label || "obj", cx, cy + 8);
 }

@@ -1,15 +1,29 @@
 import { useEffect, useState } from "react";
-import type { LevelDefinition } from "../types";
+import type { SceneDefinition } from "../types";
 import { deleteLevel } from "../api/levels";
-import {
-  authenticateDesigner,
-  clearDesignerToken,
-  isDesigner,
-} from "../api/designer";
+
+const PLAYER_NAME_KEY = "playerName";
+
+export function loadPlayerName(): string {
+  try {
+    return localStorage.getItem(PLAYER_NAME_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function savePlayerName(name: string): void {
+  try {
+    if (name) localStorage.setItem(PLAYER_NAME_KEY, name);
+    else localStorage.removeItem(PLAYER_NAME_KEY);
+  } catch {
+    /* ignore */
+  }
+}
 
 interface Props {
-  levels: LevelDefinition[];
-  onPlay: (id: string) => void;
+  levels: SceneDefinition[];
+  onPlay: (id: string, playerName: string) => void;
   onEdit: (id: string) => void;
   onNew: () => void;
   onRefresh: () => void;
@@ -17,17 +31,14 @@ interface Props {
 
 export function StartScreen({ levels, onPlay, onEdit, onNew, onRefresh }: Props) {
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [designer, setDesigner] = useState(isDesigner());
+  const [playerName, setPlayerName] = useState<string>(() => loadPlayerName());
 
-  // Re-check on focus in case the curator authenticated in another tab.
   useEffect(() => {
-    const check = () => setDesigner(isDesigner());
-    window.addEventListener("focus", check);
-    return () => window.removeEventListener("focus", check);
-  }, []);
+    savePlayerName(playerName.trim());
+  }, [playerName]);
 
   const handleDelete = async (id: string) => {
-    if (!confirm(`Delete level "${id}"? This cannot be undone.`)) return;
+    if (!confirm(`Delete scene "${id}"? This cannot be undone.`)) return;
     setBusyId(id);
     try {
       await deleteLevel(id);
@@ -39,114 +50,100 @@ export function StartScreen({ levels, onPlay, onEdit, onNew, onRefresh }: Props)
     }
   };
 
-  const handleDesignerAccess = async () => {
-    if (designer) {
-      // Already authenticated — offer to log out instead.
-      if (confirm("Sign out of Designer Mode?")) {
-        clearDesignerToken();
-        setDesigner(false);
-      }
-      return;
-    }
-    const token = prompt("Designer token:");
-    if (!token) return;
-    const ok = await authenticateDesigner(token.trim());
-    if (ok) {
-      setDesigner(true);
-      alert("Designer mode enabled. Mock-mode toggle and Mock Responses editor are now available.");
-    } else {
-      alert("Invalid token.");
-    }
-  };
+  const trimmedName = playerName.trim();
+  const canPlay = trimmedName.length > 0;
 
   return (
     <div className="start-screen">
       <header className="start-header">
-        <h1>Hebrew Game</h1>
+        <h1>Hebrew Scenes</h1>
         <p className="start-tagline">
           Walk up to people. Talk in Hebrew. Get things done.
         </p>
-        <button
-          type="button"
-          className={`designer-link ${designer ? "active" : ""}`}
-          onClick={handleDesignerAccess}
-        >
-          {designer ? "🧪 Designer mode active — click to sign out" : "Designer access"}
-        </button>
+
+        <div className="player-name-row">
+          <label className="field">
+            <span className="field-label">Your name (shown to your teacher in the export)</span>
+            <input
+              type="text"
+              value={playerName}
+              onChange={(e) => setPlayerName(e.target.value)}
+              placeholder="e.g. Yuval, מאיה, Class 7B - Avi"
+            />
+          </label>
+        </div>
       </header>
 
       <section className="level-list">
         <div className="level-list-header">
-          <h2>Levels</h2>
+          <h2>Scenes</h2>
           <button type="button" className="btn-primary" onClick={onNew}>
-            + New level
+            + New scene
           </button>
         </div>
 
         {levels.length === 0 && (
           <div className="empty-state">
-            No levels yet. Create one to get started.
+            No scenes yet. Create one to get started.
           </div>
         )}
 
         <div className="level-grid">
-          {levels.map((level) => (
-            <article key={level.id} className="level-card">
-              <header className="level-card-header">
-                <h3 dir="rtl">{level.title_he}</h3>
-                <span className="level-card-en">{level.title_en}</span>
-              </header>
-              <p className="level-card-objective" dir="rtl">
-                {level.objective_he}
-              </p>
-              <p className="level-card-objective-en">{level.objective_en}</p>
-              <div className="level-card-meta">
-                <span className="level-card-chip">
-                  {level.npcs.length} NPC{level.npcs.length === 1 ? "" : "s"}
-                </span>
-                <span className="level-card-chip">
-                  {gradingLabel(level)}
-                </span>
-              </div>
-              <div className="level-card-actions">
-                <button
-                  type="button"
-                  className="btn-primary"
-                  onClick={() => onPlay(level.id)}
-                >
-                  Play
-                </button>
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => onEdit(level.id)}
-                >
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  className="btn-ghost"
-                  disabled={busyId === level.id}
-                  onClick={() => handleDelete(level.id)}
-                >
-                  Delete
-                </button>
-              </div>
-            </article>
-          ))}
+          {levels.map((level) => {
+            const npcCount = level.entities.filter((e) => e.kind === "npc").length;
+            const entityCount = level.entities.length;
+            return (
+              <article key={level.id} className="level-card">
+                <header className="level-card-header">
+                  <h3 dir="rtl">{level.title_he}</h3>
+                  <span className="level-card-en">{level.title_en}</span>
+                </header>
+                <p className="level-card-objective" dir="rtl">
+                  {level.objective_he}
+                </p>
+                <p className="level-card-objective-en">{level.objective_en}</p>
+                <div className="level-card-meta">
+                  <span className="level-card-chip">
+                    {npcCount} NPC{npcCount === 1 ? "" : "s"}
+                  </span>
+                  <span className="level-card-chip">
+                    {entityCount} entit{entityCount === 1 ? "y" : "ies"}
+                  </span>
+                  <span className="level-card-chip">
+                    {level.triggers.length} trigger{level.triggers.length === 1 ? "" : "s"}
+                  </span>
+                </div>
+                <div className="level-card-actions">
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={() => onPlay(level.id, trimmedName)}
+                    disabled={!canPlay}
+                    title={canPlay ? "" : "Enter your name above to play"}
+                  >
+                    Play
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => onEdit(level.id)}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    disabled={busyId === level.id}
+                    onClick={() => handleDelete(level.id)}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       </section>
     </div>
   );
-}
-
-function gradingLabel(level: LevelDefinition): string {
-  switch (level.grading.type) {
-    case "fact_delivered":
-      return "Social puzzle";
-    case "vocabulary_used":
-      return "Vocabulary";
-    case "free_play":
-      return "Free play";
-  }
 }

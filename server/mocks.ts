@@ -1,16 +1,16 @@
-// Mock-mode response matcher. Used by the chat endpoint when the curator has
-// authenticated as designer and toggled mock mode on. Lets a level designer
-// verify game flow (does the win condition trigger? Does shared_facts route
-// correctly?) without spending tokens or waiting for the LLM.
+// Mock-mode response matcher. Used by the chat endpoint when the player has
+// toggled mock mode on. Lets anyone (curators testing, students offline)
+// run scenes without spending tokens or waiting for the LLM.
 //
-// Matching algorithm: walks NPC.mockResponses in order, returns the first
-// whose `when` keywords appear (case-insensitive) in the player message.
-// An empty `when` array is a catch-all — useful as a final fallback.
+// Matching algorithm: walks NPC.mock_responses in order, returns the first
+// whose `when` keywords appear (case-insensitive substring) in the player
+// message. Empty `when` array is a catch-all — useful as a final fallback.
 
 import type {
   Mood,
+  MockResponse,
   NPCActionResponse,
-  NPCDefinition,
+  NPCEntity,
 } from "../src/types.js";
 
 const FALLBACK_REPLY: NPCActionResponse = {
@@ -18,20 +18,18 @@ const FALLBACK_REPLY: NPCActionResponse = {
   reply_en: "[mock] no canned response defined for that input",
   mood: "thinking",
   trust_delta: 0,
-  shared_facts: [],
-  received_facts: [],
+  recognized_concepts: [],
 };
 
 export function buildMockResponse(
-  npc: NPCDefinition,
+  npc: NPCEntity,
   playerMessage: string,
 ): NPCActionResponse {
-  const responses = npc.mockResponses ?? [];
+  const responses = npc.mock_responses ?? [];
   const lower = playerMessage.toLowerCase();
 
   for (const m of responses) {
     if (m.when.length === 0) {
-      // Catch-all entry. Match unconditionally.
       return materialize(m);
     }
     for (const trigger of m.when) {
@@ -45,14 +43,15 @@ export function buildMockResponse(
   return FALLBACK_REPLY;
 }
 
-function materialize(m: NonNullable<NPCDefinition["mockResponses"]>[number]): NPCActionResponse {
+function materialize(m: MockResponse): NPCActionResponse {
   const mood: Mood = m.mood ?? "neutral";
   return {
     reply_he: m.reply_he,
     reply_en: m.reply_en ?? "",
     mood,
     trust_delta: typeof m.trust_delta === "number" ? m.trust_delta : 0,
-    shared_facts: Array.isArray(m.shared_facts) ? m.shared_facts.slice() : [],
-    received_facts: Array.isArray(m.received_facts) ? m.received_facts.slice() : [],
+    recognized_concepts: Array.isArray(m.recognized_concepts)
+      ? m.recognized_concepts.slice()
+      : [],
   };
 }
