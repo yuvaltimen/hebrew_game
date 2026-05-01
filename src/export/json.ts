@@ -1,4 +1,4 @@
-import type { SceneDefinition, SceneRuntimeState } from "../types";
+import type { ChatMessage, SceneDefinition, SceneRuntimeState } from "../types";
 
 export interface SessionExport {
   schema_version: 2;
@@ -41,10 +41,39 @@ export function buildExport(
       triggers_fired: state.fired_triggers,
       objectives_completed: state.fired_triggers, // simple alias for now
       vocabulary_used: extractVocab(state),
-      events: state.events,
-      chats: state.chats,
+      events: stripTranslationsFromEvents(state.events),
+      chats: stripTranslationsFromChats(state.chats),
     },
   };
+}
+
+// Translations are kept in runtime state so the player can toggle them in the
+// chat panel mid-session, but the export should be the raw transcript as it
+// happened — Hebrew only. We strip the translation fields here.
+
+function stripTranslationsFromChats(
+  chats: SceneRuntimeState["chats"],
+): SceneRuntimeState["chats"] {
+  const out: SceneRuntimeState["chats"] = {};
+  for (const [npcId, msgs] of Object.entries(chats)) {
+    out[npcId] = msgs.map(stripMessage);
+  }
+  return out;
+}
+
+function stripMessage(m: ChatMessage): ChatMessage {
+  const { translation: _t, ...rest } = m;
+  return rest;
+}
+
+function stripTranslationsFromEvents(
+  events: SceneRuntimeState["events"],
+): SceneRuntimeState["events"] {
+  return events.map((e) => {
+    if (e.kind !== "npc_reply") return e;
+    const { reply_en: _e, ...rest } = e.data as Record<string, unknown>;
+    return { ...e, data: rest };
+  });
 }
 
 // Extract a deduplicated word list from the player's Hebrew messages. Crude

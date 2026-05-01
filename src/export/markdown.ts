@@ -39,7 +39,10 @@ export function renderMarkdown(exp: SessionExport): string {
     }
   }
 
-  // Conversations grouped by NPC.
+  // Conversations grouped by NPC. Each message is rendered as its own
+  // blockquote (separated by a blank line) so the back-and-forth reads
+  // cleanly. No translations, no trust scores, no concept annotations —
+  // teachers asked for the raw transcript as it happened.
   const npcs = scene.entities.filter(
     (e): e is NPCEntity => e.kind === "npc",
   );
@@ -47,21 +50,16 @@ export function renderMarkdown(exp: SessionExport): string {
     const messages = session.chats[npc.id] ?? [];
     if (messages.length === 0) continue;
     lines.push("");
-    lines.push(`## Conversation with ${npc.name_en} / ${npc.name_he} (${countTurns(messages)} turns)`);
+    lines.push(
+      `## Conversation with ${npc.name_en} / ${npc.name_he} (${countTurns(messages)} turns)`,
+    );
     for (const msg of messages) {
-      if (msg.role === "player") {
-        lines.push("");
-        lines.push(`> **${session.player_name || "Player"}:** ${msg.text}`);
-      } else {
-        const recognized =
-          msg.recognized_concepts && msg.recognized_concepts.length > 0
-            ? `   *concepts recognized: ${msg.recognized_concepts.join(", ")}*`
-            : "";
-        const trust = typeof msg.trust_after === "number" ? ` (trust=${msg.trust_after})` : "";
-        lines.push(`> **${npc.name_en}:** ${msg.text}${trust}`);
-        if (msg.translation) lines.push(`>     *(${msg.translation})*`);
-        if (recognized) lines.push(`>${recognized}`);
-      }
+      const speaker =
+        msg.role === "player"
+          ? session.player_name || "Player"
+          : npc.name_en;
+      lines.push("");
+      lines.push(`> **${speaker}:** ${msg.text}`);
     }
   }
 
