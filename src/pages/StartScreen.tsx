@@ -58,7 +58,7 @@ export function StartScreen({ levels, onPlay, onEdit, onNew, onRefresh }: Props)
   return (
     <div className="start-screen">
       <header className="start-header">
-        <h1>‏השכונה</h1>
+        <h1>The Hebrew Game</h1>
         <p className="start-tagline">
           Practice your ‏עברית in real world scenarios - online!
         </p>
@@ -263,17 +263,17 @@ function ImportModal({ existingIds, onClose, onImported }: ImportModalProps) {
   const livePreview =
     text.trim().length > 0
       ? (() => {
-          try {
-            const parsed = JSON.parse(text);
-            return validateScene(parsed);
-          } catch (err) {
-            return {
-              valid: false,
-              errors: [`Not valid JSON: ${err instanceof Error ? err.message : String(err)}`],
-              warnings: [],
-            };
-          }
-        })()
+        try {
+          const parsed = JSON.parse(text);
+          return validateScene(parsed);
+        } catch (err) {
+          return {
+            valid: false,
+            errors: [`Not valid JSON: ${err instanceof Error ? err.message : String(err)}`],
+            warnings: [],
+          };
+        }
+      })()
       : null;
 
   return (
