@@ -1,0 +1,17 @@
+node_modules
+.git
+.github
+.gitignore
+infra
+dist
+tsconfig.tsbuildinfo
+*.md
+.env
+.env.*
+level_exports
+level_definitions
+snippets
+.DS_Store
+.vscode
+.idea
+.claude
