@@ -3,15 +3,18 @@ import type {
   Entity,
   NPCEntity,
   ObjectEntity,
+  SceneLanguage,
   Trigger,
   TriggerCondition,
   TriggerEffect,
 } from "../../types";
+import { dirOf } from "../../i18n";
 
 interface Props {
   triggers: Trigger[];
   entities: Entity[];
   concepts: Concept[];
+  language: SceneLanguage;
   onChange: (next: Trigger[]) => void;
 }
 
@@ -23,7 +26,8 @@ const KIND_LABELS: Record<TriggerCondition["kind"], string> = {
   npc_met: "Player meets an NPC for the first time",
 };
 
-export function TriggerList({ triggers, entities, concepts, onChange }: Props) {
+export function TriggerList({ triggers, entities, concepts, language, onChange }: Props) {
+  const dir = dirOf(language);
   const npcs = entities.filter((e): e is NPCEntity => e.kind === "npc");
   const objects = entities.filter(
     (e): e is ObjectEntity => e.kind === "object",
@@ -130,16 +134,16 @@ export function TriggerList({ triggers, entities, concepts, onChange }: Props) {
             />
           </label>
           <label className="field">
-            <span className="field-label">Hebrew bookmark text (shown to student)</span>
+            <span className="field-label">{language.name} bookmark text (shown to student)</span>
             <input
               type="text"
-              dir="rtl"
-              value={t.description_he ?? ""}
-              onChange={(e) => update(idx, { description_he: e.target.value })}
-              placeholder="לדוגמה: נורית קיבלה את הסוד"
+              dir={dir}
+              value={t.description_local ?? ""}
+              onChange={(e) => update(idx, { description_local: e.target.value })}
+              placeholder="Short in-character note in the target language"
             />
             <p className="field-hint">
-              Short Hebrew text shown in the student's "Bookmarks" panel when this trigger fires. If empty, students see the English description.
+              Short {language.name} text shown in the student's "Bookmarks" panel when this trigger fires. If empty, students see the English description.
             </p>
           </label>
 
@@ -172,7 +176,7 @@ export function TriggerList({ triggers, entities, concepts, onChange }: Props) {
                 >
                   {npcs.map((n) => (
                     <option key={n.id} value={n.id}>
-                      {n.id} ({n.name_he || n.name_en})
+                      {n.id} ({n.name_local || n.name_en})
                     </option>
                   ))}
                 </select>
@@ -213,7 +217,7 @@ export function TriggerList({ triggers, entities, concepts, onChange }: Props) {
               >
                 {objects.map((o) => (
                   <option key={o.id} value={o.id}>
-                    {o.id} ({o.name_he || o.name_en})
+                    {o.id} ({o.name_local || o.name_en})
                   </option>
                 ))}
               </select>

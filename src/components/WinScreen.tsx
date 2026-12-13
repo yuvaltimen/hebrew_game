@@ -1,4 +1,5 @@
 import type { SceneDefinition } from "../types";
+import { dirOf, t } from "../i18n";
 
 interface Props {
   level: SceneDefinition;
@@ -7,13 +8,14 @@ interface Props {
 }
 
 export function WinScreen({ level, onReset, onExport }: Props) {
+  const dir = dirOf(level);
   return (
     <div className="win-overlay">
       <div className="win-card">
-        <div className="win-eyebrow">המשימה הושלמה</div>
+        <div className="win-eyebrow" dir={dir}>{t(level, "mission_complete")}</div>
         <h1>Mission complete</h1>
-        <p className="win-objective" dir="rtl">
-          {level.objective_he}
+        <p className="win-objective" dir={dir}>
+          {level.objective_local}
         </p>
         <p className="win-objective-en">{level.objective_en}</p>
         <div className="win-actions">

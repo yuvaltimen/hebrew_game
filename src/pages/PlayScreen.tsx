@@ -25,6 +25,7 @@ import {
 } from "../engine/movement";
 import { postChat } from "../api/chat";
 import type { SceneDefinition, SceneRuntimeState } from "../types";
+import { t } from "../i18n";
 
 interface Props {
   sceneId: string;
@@ -240,7 +241,7 @@ function PlayInner({
               ...s.chats[npcId],
               {
                 role: "npc",
-                text: "[שגיאה בחיבור לשרת]",
+                text: t(scene, "server_error"),
                 translation: `[Server error: ${err instanceof Error ? err.message : String(err)}]`,
                 mood: "annoyed",
               },

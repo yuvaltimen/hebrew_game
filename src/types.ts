@@ -53,6 +53,43 @@ export interface Vec2 {
 // doesn't enforce. Models cope better with shorter prose anyway.
 export const ATTRIBUTE_VALUE_SOFT_CAP = 500;
 
+// ---- Language ----
+// Every scene declares the language the student will converse in. `code` is
+// an ISO-639-ish tag used for locale-aware casing + i18n lookups; `name` is
+// the UI-facing name ("Hebrew", "Spanish"); `label` is the model-facing name
+// which may add register nuance ("Modern Hebrew", "Rioplatense Spanish",
+// "Mandarin Chinese (simplified)"); `direction` drives RTL vs LTR rendering.
+// Kept separate so e.g. a Biblical Hebrew scene can share the "Hebrew" UI
+// name while giving the model a different label.
+
+export interface SceneLanguage {
+  code: string;
+  name: string;
+  label: string;
+  direction: "ltr" | "rtl";
+}
+
+export const LANGUAGES: SceneLanguage[] = [
+  { code: "he", name: "Hebrew", label: "Modern Hebrew", direction: "rtl" },
+  { code: "ar", name: "Arabic", label: "Modern Standard Arabic", direction: "rtl" },
+  { code: "es", name: "Spanish", label: "Latin American Spanish", direction: "ltr" },
+  { code: "fr", name: "French", label: "Modern French", direction: "ltr" },
+  { code: "de", name: "German", label: "Modern German", direction: "ltr" },
+  { code: "it", name: "Italian", label: "Modern Italian", direction: "ltr" },
+  { code: "pt", name: "Portuguese", label: "Brazilian Portuguese", direction: "ltr" },
+  { code: "zh", name: "Mandarin", label: "Mandarin Chinese (simplified)", direction: "ltr" },
+  { code: "ja", name: "Japanese", label: "Modern Japanese", direction: "ltr" },
+  { code: "ko", name: "Korean", label: "Modern Korean", direction: "ltr" },
+  { code: "ru", name: "Russian", label: "Modern Russian", direction: "ltr" },
+  { code: "en", name: "English", label: "Conversational English", direction: "ltr" },
+];
+
+export const DEFAULT_LANGUAGE: SceneLanguage = LANGUAGES[0];
+
+export function languageByCode(code: string): SceneLanguage {
+  return LANGUAGES.find((l) => l.code === code) ?? DEFAULT_LANGUAGE;
+}
+
 // ---- NPC scaffolding (kept as starter shapes; curators may override via attributes) ----
 
 export type NPCArchetype =
@@ -78,13 +115,13 @@ export interface NPCTheme {
 export interface Concept {
   id: string;
   description: string; // shown to the MODEL (any language; English is common for nuance) + the teacher's export
-  // Hebrew rendition shown to the STUDENT when this concept appears in their
-  // progress panel ("Learned" / "Conveyed"). Should be a short, content-
-  // focused Hebrew phrase — not a pedagogical description. e.g. for a
-  // concept describing "the player conveyed the radio frequency 142.8 MHz",
-  // display_he might be "תדר 142.8 מגה-הרץ".
+  // Native-language rendition shown to the STUDENT when this concept appears
+  // in their progress panel ("Learned" / "Conveyed"). Should be a short,
+  // content-focused phrase in the scene's target language — not a pedagogical
+  // description. e.g. for a concept describing "the player conveyed the radio
+  // frequency 142.8 MHz", display_local might be "תדר 142.8 מגה-הרץ".
   // Falls back to `description` if not set (legacy scenes).
-  display_he?: string;
+  display_local?: string;
 }
 
 // ---- Mock responses (designer testing, no LLM call) ----
@@ -93,7 +130,7 @@ export interface Concept {
 
 export interface MockResponse {
   when: string[]; // keyword triggers (case-insensitive substring); empty = catch-all
-  reply_he: string;
+  reply_local: string;
   reply_en?: string;
   mood?: Mood;
   trust_delta?: number;
@@ -114,7 +151,7 @@ export type EntityKind =
 interface EntityBase {
   id: string;
   kind: EntityKind;
-  name_he?: string;
+  name_local?: string;
   name_en?: string;
   // Open key-value map. Keys with `_` prefix are private to the owning entity.
   // Values are strings (one-paragraph prose) or string arrays (one item per line).
@@ -123,7 +160,7 @@ interface EntityBase {
 
 export interface NPCEntity extends EntityBase {
   kind: "npc";
-  name_he: string;
+  name_local: string;
   name_en: string;
   position: Vec2;
   theme: NPCTheme;
@@ -148,7 +185,7 @@ export interface NPCEntity extends EntityBase {
 
 export interface ObjectEntity extends EntityBase {
   kind: "object";
-  name_he: string;
+  name_local: string;
   name_en: string;
   initial_location:
     | { kind: "tile"; pos: Vec2 }
@@ -160,7 +197,7 @@ export interface ObjectEntity extends EntityBase {
 
 export interface LocationEntity extends EntityBase {
   kind: "location";
-  name_he: string;
+  name_local: string;
   name_en: string;
   bounds?: { x: number; y: number; w: number; h: number };
 }
@@ -203,9 +240,10 @@ export type TriggerEffect = "bookmark" | "end_scene";
 export interface Trigger {
   id: string;
   description: string; // teacher-facing, shown in the export
-  // Hebrew text shown to the STUDENT in the in-game "Bookmarks" panel when
-  // this trigger fires. Short, in-character. Falls back to `description`.
-  description_he?: string;
+  // Native-language text shown to the STUDENT in the in-game "Bookmarks"
+  // panel when this trigger fires. Short, in-character. Falls back to
+  // `description`.
+  description_local?: string;
   condition: TriggerCondition;
   on_fire: TriggerEffect[];
 }
@@ -218,14 +256,17 @@ export const DIFFICULTIES: Difficulty[] = ["beginner", "intermediate", "advanced
 export interface SceneDefinition {
   id: string;
   version: 2;
+  // The language the student converses in. Drives the NPC system prompts,
+  // the off-language guardrail, and the direction of all native-language UI.
+  language: SceneLanguage;
   // Curator-set difficulty label, surfaced as a chip on the start screen.
   // Optional for backwards-compatibility with rows that predate this field;
   // the UI defaults to "intermediate" when absent.
   difficulty?: Difficulty;
 
-  title_he: string;
+  title_local: string;
   title_en: string;
-  objective_he: string;
+  objective_local: string;
   objective_en: string;
   success_criteria: string[];
 
@@ -332,7 +373,7 @@ export interface ChatRequest {
 }
 
 export interface NPCActionResponse {
-  reply_he: string;
+  reply_local: string;
   reply_en: string;
   mood: Mood;
   trust_delta: number;

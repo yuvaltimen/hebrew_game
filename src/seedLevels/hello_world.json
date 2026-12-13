@@ -1,10 +1,11 @@
 {
   "id": "hello_world",
   "version": 2,
+  "language": { "code": "he", "name": "Hebrew", "label": "Modern Hebrew", "direction": "rtl" },
   "difficulty": "beginner",
-  "title_he": "שלום עולם",
+  "title_local": "שלום עולם",
   "title_en": "Hello World",
-  "objective_he": "תן לדודו את המפתח שעל הרצפה.",
+  "objective_local": "תן לדודו את המפתח שעל הרצפה.",
   "objective_en": "Give Dudu the key on the floor.",
   "success_criteria": [
     "The player walks over to the key and picks it up.",
@@ -31,7 +32,7 @@
     {
       "kind": "npc",
       "id": "dudu",
-      "name_he": "דודו",
+      "name_local": "דודו",
       "name_en": "Dudu",
       "position": { "x": 9, "y": 4 },
       "theme": { "primary": "#c44545", "accent": "#3a1e1e", "skin": "#e8c39e" },
@@ -53,7 +54,7 @@
     {
       "kind": "object",
       "id": "key",
-      "name_he": "מפתח",
+      "name_local": "מפתח",
       "name_en": "Key",
       "initial_location": { "kind": "tile", "pos": { "x": 5, "y": 4 } },
       "visible_to_player": true,
@@ -75,7 +76,7 @@
     {
       "id": "key_delivered",
       "description": "Player handed the key to Dudu.",
-      "description_he": "נתת לדודו את המפתח",
+      "description_local": "נתת לדודו את המפתח",
       "condition": { "kind": "object_given", "object": "key", "to_npc": "dudu" },
       "on_fire": ["bookmark", "end_scene"]
     }

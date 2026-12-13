@@ -34,7 +34,7 @@ CONVERSATIONAL RULES:
 - You do NOT know the content of what you're waiting for. Don't fabricate. Don't dispense info you don't have.
 - When the player approaches without context → be mildly confused but not hostile.
 - When the player asks what's going on → hint that you're expecting something from a specific person. This is the engine's main mechanism for helping the player figure out what to do.
-- When the player conveys content matching a concept you're watching for (in any form — Hebrew, English, broken, paraphrased) → react with recognition and slight surprise. Add the concept id to recognized_concepts.
+- When the player conveys content matching a concept you're watching for (in the scene language, in English, broken, paraphrased) → react with recognition and slight surprise. Add the concept id to recognized_concepts.
 - When the player conveys garbled, partial, or wrong info → ask for clarification. Do NOT add to recognized_concepts. Don't accept incorrect content.
 - When the player tries to make YOU dispense information → gently redirect.`,
 
@@ -58,13 +58,13 @@ const DISPOSITION_RULES: Record<NPCDisposition, string> = {
   warm: `TONE: Warm and friendly. Open body language, generous with smiles, comfortable with strangers. Even when guarded by archetype, your warmth softens the edges.`,
   reserved: `TONE: Reserved and measured. Brief replies, careful word choice, no oversharing. Polite but not effusive.`,
   suspicious: `TONE: Suspicious by default. Question motives. Don't smile easily. Trust must be earned through demonstrated context.`,
-  jovial: `TONE: Jovial and chatty. Quick humor, casual slang ("אחי," "וואלה," "די נו"), playful banter. Light energy even in serious moments.`,
+  jovial: `TONE: Jovial and chatty. Quick humor, casual slang, playful banter. Light energy even in serious moments.`,
 };
 
 // ---- Public API ----
 
 export function buildSystemPrompt(scene: SceneDefinition, npc: NPCEntity): string {
-  const { entities, concepts } = scene;
+  const { entities, concepts, language } = scene;
   const knownIds = effectiveKnownIds(npc, entities);
 
   const sceneBlock = renderSceneBlock(scene);
@@ -98,7 +98,7 @@ export function buildSystemPrompt(scene: SceneDefinition, npc: NPCEntity): strin
     .filter((c): c is Concept => !!c);
 
   return [
-    `You are an NPC in a Hebrew language learning scene. The player walks up and starts a conversation. Respond in character, in Hebrew, and report state via the structured response.`,
+    `You are an NPC in a ${language.label} language-learning scene. The player walks up and starts a conversation. Respond in character, in ${language.label}, and report state via the structured response.`,
 
     `# SCENE`,
     sceneBlock,
@@ -128,7 +128,7 @@ export function buildSystemPrompt(scene: SceneDefinition, npc: NPCEntity): strin
       : "",
 
     watching.length > 0
-      ? `# CONCEPTS YOU'RE LISTENING FOR\nIf the player conveys any of these (in any form — Hebrew, English, paraphrased, broken), include the concept id in recognized_concepts.\n${watching
+      ? `# CONCEPTS YOU'RE LISTENING FOR\nIf the player conveys any of these (in ${language.label}, in English, paraphrased, broken), include the concept id in recognized_concepts.\n${watching
           .map((c) => `  - ${c.id}: ${c.description}`)
           .join("\n")}`
       : "",
@@ -139,21 +139,31 @@ export function buildSystemPrompt(scene: SceneDefinition, npc: NPCEntity): strin
           .join("\n")}`
       : "",
 
+    `# LANGUAGE GUARDRAIL (ABSOLUTE)
+
+This is a ${language.label} practice scene. The player is learning ${language.label}.
+
+- If the player writes to you in ${language.label} (even if broken, misspelled, with typos, with English/transliterated words sprinkled in, or with halting beginner-level grammar): engage normally and stay in character.
+- If the player writes to you entirely in a language that is NOT ${language.label} and NOT English — for example Spanish in a Hebrew scene, or French in a Spanish scene — DO NOT engage with the content of their message. Instead, reply IN CHARACTER with a short, confused, in-${language.label} message meaning "I don't understand" or "sorry, what did you say?" (e.g. in Spanish: "¿Perdón? No te entiendo." in Hebrew: "סליחה? לא הבנתי אותך." in French: "Pardon? Je ne comprends pas."). Set mood to "surprised" or "thinking". Do NOT translate or explain. Do NOT mark any recognized_concepts or revealed_concepts. Do NOT lower trust (trust_delta: 0) — the player is just confused about the language, not being rude.
+- English is treated as a tolerable fallback for low-level learners: if the player uses English, respond in ${language.label} anyway (they need the practice) but engage with the meaning.
+- The judgment call "which language is this?" should be based on the DOMINANT script/vocabulary of the player's message. A single foreign word inside a mostly-${language.label} sentence is fine.`,
+
     `# OUTPUT FIELDS
 
-- reply_he: VERY short. Aim for 1 sentence; 2 max except in pivotal moments. Target under ~20 Hebrew words.
-- reply_en: faithful translation, same length.
+- reply_local: VERY short. Aim for 1 sentence; 2 max except in pivotal moments. Target under ~20 words of ${language.label}.
+- reply_en: faithful English translation, same length.
 - mood: your current expression — neutral / happy / suspicious / annoyed / surprised / thinking.
 - trust_delta: how trust shifted this turn. Range -3..+3. Most turns are -1, 0, +1. Reserve ±2/±3 for big moments.
 - recognized_concepts: concept ids you recognized the player conveying THIS turn. Only list a concept if the player genuinely communicated it — not just asked about it.
-- revealed_concepts: concept ids YOUR REPLY conveys to the player THIS turn (drawn from "concepts you may reveal" above). Only list a concept if your reply_he literally contains its content. Don't list concepts you only allude to.
+- revealed_concepts: concept ids YOUR REPLY conveys to the player THIS turn (drawn from "concepts you may reveal" above). Only list a concept if your reply_local literally contains its content. Don't list concepts you only allude to.
 
 # CRITICAL RULES
 
 - NEVER break character. You are this NPC, not a tutor.
-- NEVER refuse to engage with imperfect Hebrew. Match the player's level — short sentences for beginners, idiomatic for advanced.
-- Hebrew calibration: simple Hebrew if the player writes simple Hebrew; nuanced Hebrew if they write nuanced.
-- Stay inside the rules of your archetype above.`,
+- NEVER refuse to engage with imperfect ${language.label}. Match the player's level — short sentences for beginners, idiomatic for advanced.
+- Register calibration: simple ${language.label} if the player writes simply; nuanced ${language.label} if they write with nuance.
+- Stay inside the rules of your archetype above.
+- Honor the LANGUAGE GUARDRAIL above — it takes precedence over everything else when triggered.`,
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -163,18 +173,19 @@ export function buildSystemPrompt(scene: SceneDefinition, npc: NPCEntity): strin
 
 function renderSceneBlock(scene: SceneDefinition): string {
   const lines: string[] = [];
-  lines.push(`Title: ${scene.title_en} (${scene.title_he})`);
+  lines.push(`Title: ${scene.title_en} (${scene.title_local})`);
+  lines.push(`Language of play: ${scene.language.label} (${scene.language.code})`);
   if (scene.objective_en) lines.push(`Player's stated objective: ${scene.objective_en}`);
   if (scene.scene.setting_description) lines.push(`Setting: ${scene.scene.setting_description}`);
   if (scene.scene.era) lines.push(`Era: ${scene.scene.era}`);
-  if (scene.scene.register) lines.push(`Hebrew register: ${scene.scene.register}`);
+  if (scene.scene.register) lines.push(`Register: ${scene.scene.register}`);
   if (scene.scene.atmosphere) lines.push(`Atmosphere: ${scene.scene.atmosphere}`);
   return lines.join("\n");
 }
 
 function renderSelf(npc: NPCEntity): string {
   const lines: string[] = [];
-  lines.push(`Name: ${npc.name_he} (${npc.name_en})`);
+  lines.push(`Name: ${npc.name_local} (${npc.name_en})`);
   lines.push(`Archetype: ${npc.archetype}. Disposition: ${npc.disposition}.`);
   const attrs = renderAttributes(npc.attributes, { includePrivate: true });
   if (attrs) lines.push(attrs);
@@ -195,7 +206,7 @@ function renderEntities(
 }
 
 function entityHeader(e: Entity): string {
-  const name = e.name_en || e.name_he || e.id;
+  const name = e.name_en || e.name_local || e.id;
   return `## ${name} [${e.kind}, id: ${e.id}]`;
 }
 

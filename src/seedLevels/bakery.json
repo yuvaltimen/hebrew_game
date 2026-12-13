@@ -1,10 +1,11 @@
 {
   "id": "bakery",
   "version": 2,
+  "language": { "code": "he", "name": "Hebrew", "label": "Modern Hebrew", "direction": "rtl" },
   "difficulty": "beginner",
-  "title_he": "במאפייה",
+  "title_local": "במאפייה",
   "title_en": "At the Bakery",
-  "objective_he": "קנה לחם בשביל סבתא.",
+  "objective_local": "קנה לחם בשביל סבתא.",
   "objective_en": "Buy bread for grandma.",
   "success_criteria": [
     "The student greets the baker in Hebrew (שלום).",
@@ -32,7 +33,7 @@
     {
       "kind": "npc",
       "id": "yosef",
-      "name_he": "יוסף",
+      "name_local": "יוסף",
       "name_en": "Yosef the baker",
       "position": { "x": 4, "y": 2 },
       "theme": { "primary": "#c79545", "accent": "#4a3618", "skin": "#e8c39e" },
@@ -53,7 +54,7 @@
     {
       "kind": "npc",
       "id": "avraham",
-      "name_he": "אברהם",
+      "name_local": "אברהם",
       "name_en": "Avraham",
       "position": { "x": 5, "y": 5 },
       "theme": { "primary": "#5e8a3a", "accent": "#2d3d1e", "skin": "#e8c39e" },
@@ -73,7 +74,7 @@
     {
       "kind": "object",
       "id": "shekel_coin",
-      "name_he": "מטבע של חמישה שקל",
+      "name_local": "מטבע של חמישה שקל",
       "name_en": "Five-shekel coin",
       "initial_location": { "kind": "tile", "pos": { "x": 9, "y": 5 } },
       "visible_to_player": true,
@@ -114,33 +115,33 @@
     {
       "id": "greeted_baker",
       "description": "The player has greeted Yosef in Hebrew (any form — שלום, בוקר טוב, היי). This is a warm-up bookmark for beginners — fires the first time the player says hello to the baker. Mark this with mild generosity since the goal is to encourage practice.",
-      "display_he": "אמרת שלום לאופה"
+      "display_local": "אמרת שלום לאופה"
     },
     {
       "id": "asked_for_bread",
       "description": "The player has asked Yosef for bread, in any form. Could be Hebrew (לחם, חלה, לחם בבקשה), broken Hebrew (לחם, please), or even English ('bread', 'I want bread'). Be generous — this is a beginner scene and the goal is to encourage the player to try.",
-      "display_he": "ביקשת לחם"
+      "display_local": "ביקשת לחם"
     }
   ],
   "triggers": [
     {
       "id": "greeted",
       "description": "Player greeted the baker.",
-      "description_he": "אמרת שלום לאופה",
+      "description_local": "אמרת שלום לאופה",
       "condition": { "kind": "concept_recognized", "npc": "yosef", "concept": "greeted_baker" },
       "on_fire": ["bookmark"]
     },
     {
       "id": "asked",
       "description": "Player asked for bread.",
-      "description_he": "ביקשת לחם",
+      "description_local": "ביקשת לחם",
       "condition": { "kind": "concept_recognized", "npc": "yosef", "concept": "asked_for_bread" },
       "on_fire": ["bookmark"]
     },
     {
       "id": "purchase_complete",
       "description": "Player gave the coin to the baker.",
-      "description_he": "שילמת לאופה — קנית את הלחם",
+      "description_local": "שילמת לאופה — קנית את הלחם",
       "condition": { "kind": "object_given", "object": "shekel_coin", "to_npc": "yosef" },
       "on_fire": ["bookmark", "end_scene"]
     }

@@ -24,6 +24,7 @@ const VALID_ARCHETYPES = ["secret_holder", "secret_recipient", "helper", "bystan
 const VALID_DISPOSITIONS = ["warm", "reserved", "suspicious", "jovial"];
 const VALID_MOODS = ["neutral", "happy", "suspicious", "annoyed", "surprised", "thinking"];
 const VALID_DIFFICULTIES = ["beginner", "intermediate", "advanced"];
+const VALID_DIRECTIONS = ["ltr", "rtl"];
 const VALID_ENTITY_KINDS = ["npc", "object", "location", "relationship", "event", "lore"];
 const VALID_CONDITION_KINDS = [
   "concept_recognized",
@@ -66,7 +67,24 @@ export function validateScene(scene: unknown): ValidationResult {
     );
   }
 
-  for (const k of ["title_he", "title_en", "objective_he", "objective_en"] as const) {
+  // ---- language ----
+  if (!s.language || typeof s.language !== "object" || Array.isArray(s.language)) {
+    errors.push("Missing `language` object (with code, name, label, direction).");
+  } else {
+    const lang = s.language as unknown as Record<string, unknown>;
+    for (const k of ["code", "name", "label"] as const) {
+      if (typeof lang[k] !== "string" || !(lang[k] as string).trim()) {
+        errors.push(`\`language.${k}\` must be a non-empty string.`);
+      }
+    }
+    if (typeof lang.direction !== "string" || !VALID_DIRECTIONS.includes(lang.direction)) {
+      errors.push(
+        `\`language.direction\` must be one of: ${VALID_DIRECTIONS.join(", ")} (got "${lang.direction}").`,
+      );
+    }
+  }
+
+  for (const k of ["title_local", "title_en", "objective_local", "objective_en"] as const) {
     if (typeof s[k] !== "string") errors.push(`Missing or non-string \`${k}\`.`);
   }
 
@@ -174,6 +192,10 @@ export function validateScene(scene: unknown): ValidationResult {
     }
   }
 
+  const langName =
+    (s.language && typeof s.language === "object" && (s.language as { name?: string }).name) ||
+    "target-language";
+
   // ---- concepts ----
   const conceptIds = new Set<string>();
   if (!Array.isArray(s.concepts)) {
@@ -184,7 +206,7 @@ export function validateScene(scene: unknown): ValidationResult {
         errors.push("`concepts` contains a non-object item.");
         continue;
       }
-      const con = c as { id?: unknown; description?: unknown; display_he?: unknown };
+      const con = c as { id?: unknown; description?: unknown; display_local?: unknown };
       if (typeof con.id !== "string" || !con.id || !VALID_ID.test(con.id)) {
         errors.push(`Concept has invalid \`id\`: ${JSON.stringify(con.id)}.`);
         continue;
@@ -196,17 +218,17 @@ export function validateScene(scene: unknown): ValidationResult {
       if (typeof con.description !== "string" || !con.description.trim()) {
         errors.push(`Concept ${con.id} is missing a description.`);
       }
-      // display_he is optional but strongly recommended — without it, the
+      // display_local is optional but strongly recommended — without it, the
       // student sees the English description in their progress panel.
-      if (con.display_he !== undefined && typeof con.display_he !== "string") {
-        errors.push(`Concept ${con.id}: display_he must be a string.`);
+      if (con.display_local !== undefined && typeof con.display_local !== "string") {
+        errors.push(`Concept ${con.id}: display_local must be a string.`);
       }
       if (
-        typeof con.display_he !== "string" ||
-        !(con.display_he as string).trim()
+        typeof con.display_local !== "string" ||
+        !(con.display_local as string).trim()
       ) {
         warnings.push(
-          `Concept ${con.id} has no display_he. Students will see the English description in their progress panel; add a short Hebrew rendition (e.g. the actual content the player learned/conveyed).`,
+          `Concept ${con.id} has no display_local. Students will see the English description in their progress panel; add a short ${langName} rendition (e.g. the actual content the player learned/conveyed).`,
         );
       }
     }
@@ -281,15 +303,15 @@ export function validateScene(scene: unknown): ValidationResult {
       }
       triggerIds.add(tt.id);
 
-      if (tt.description_he !== undefined && typeof tt.description_he !== "string") {
-        errors.push(`Trigger ${tt.id}: description_he must be a string.`);
+      if (tt.description_local !== undefined && typeof tt.description_local !== "string") {
+        errors.push(`Trigger ${tt.id}: description_local must be a string.`);
       }
       if (
-        typeof tt.description_he !== "string" ||
-        !(tt.description_he as string).trim()
+        typeof tt.description_local !== "string" ||
+        !(tt.description_local as string).trim()
       ) {
         warnings.push(
-          `Trigger ${tt.id} has no description_he. Students will see the English description in their bookmarks panel; add a short Hebrew rendition.`,
+          `Trigger ${tt.id} has no description_local. Students will see the English description in their bookmarks panel; add a short ${langName} rendition.`,
         );
       }
 
@@ -398,7 +420,7 @@ function validateNPC(
   tiles: TileType[][] | undefined,
   errors: string[],
 ): void {
-  if (typeof npc.name_he !== "string" || !npc.name_he) errors.push(`NPC ${npc.id} missing name_he.`);
+  if (typeof npc.name_local !== "string" || !npc.name_local) errors.push(`NPC ${npc.id} missing name_local.`);
   if (typeof npc.name_en !== "string" || !npc.name_en) errors.push(`NPC ${npc.id} missing name_en.`);
 
   if (!npc.position || typeof npc.position.x !== "number" || typeof npc.position.y !== "number") {
@@ -445,7 +467,7 @@ function validateObject(
   tiles: TileType[][] | undefined,
   errors: string[],
 ): void {
-  if (typeof obj.name_he !== "string" || !obj.name_he) errors.push(`Object ${obj.id} missing name_he.`);
+  if (typeof obj.name_local !== "string" || !obj.name_local) errors.push(`Object ${obj.id} missing name_local.`);
   if (typeof obj.name_en !== "string" || !obj.name_en) errors.push(`Object ${obj.id} missing name_en.`);
   if (typeof obj.visible_to_player !== "boolean") {
     errors.push(`Object ${obj.id} \`visible_to_player\` must be boolean.`);

@@ -1,6 +1,7 @@
 import type { SceneDefinition, SceneRuntimeState } from "../types";
 import { buildExport, downloadJSON, downloadMarkdown } from "../export/json";
 import { renderMarkdown } from "../export/markdown";
+import { dirOf } from "../i18n";
 
 interface Props {
   scene: SceneDefinition;
@@ -26,9 +27,9 @@ export function ExportScreen({ scene, state, onPlayAgain, onExit }: Props) {
       <div className="export-card">
         <header className="export-header">
           <span className="export-eyebrow">Session complete</span>
-          <h1 dir="rtl">{scene.title_he}</h1>
+          <h1 dir={dirOf(scene)}>{scene.title_local}</h1>
           <p className="export-title-en">{scene.title_en}</p>
-          <p className="export-objective" dir="rtl">{scene.objective_he}</p>
+          <p className="export-objective" dir={dirOf(scene)}>{scene.objective_local}</p>
           <p className="export-objective-en">{scene.objective_en}</p>
         </header>
 

@@ -6,6 +6,7 @@ import { TriggerList } from "../components/editor/TriggerList";
 import { SceneForm } from "../components/editor/SceneForm";
 import { createLevel, getLevel, updateLevel } from "../api/levels";
 import {
+  DEFAULT_LANGUAGE,
   TILE_TYPES,
   type Concept,
   type Entity,
@@ -13,6 +14,7 @@ import {
   type TileType,
   type Trigger,
 } from "../types";
+import { dirOf } from "../i18n";
 
 interface Props {
   levelId: string | null;
@@ -227,11 +229,11 @@ export function Editor({ levelId, existingIds, onSaved, onExit, onPlayTest }: Pr
         <div className="editor-titles">
           <input
             type="text"
-            dir="rtl"
-            className="editor-title-he"
-            value={draft.title_he}
-            onChange={(e) => update({ title_he: e.target.value })}
-            placeholder="כותרת"
+            dir={dirOf(draft)}
+            className="editor-title-local"
+            value={draft.title_local}
+            onChange={(e) => update({ title_local: e.target.value })}
+            placeholder={`Title in ${draft.language?.name ?? "target language"}`}
           />
           <input
             type="text"
@@ -336,6 +338,7 @@ export function Editor({ levelId, existingIds, onSaved, onExit, onPlayTest }: Pr
             <EntityList
               entities={draft.entities}
               concepts={draft.concepts}
+              language={draft.language}
               onChange={handleEntitiesChange}
               onPlace={(id) => setTool({ kind: "place_entity", entityId: id })}
               activePlacementId={
@@ -345,7 +348,11 @@ export function Editor({ levelId, existingIds, onSaved, onExit, onPlayTest }: Pr
           </Section>
 
           <Section title={`Concepts (${draft.concepts.length})`}>
-            <ConceptList concepts={draft.concepts} onChange={handleConceptsChange} />
+            <ConceptList
+              concepts={draft.concepts}
+              language={draft.language}
+              onChange={handleConceptsChange}
+            />
           </Section>
 
           <Section title={`Triggers (${draft.triggers.length})`}>
@@ -353,6 +360,7 @@ export function Editor({ levelId, existingIds, onSaved, onExit, onPlayTest }: Pr
               triggers={draft.triggers}
               entities={draft.entities}
               concepts={draft.concepts}
+              language={draft.language}
               onChange={handleTriggersChange}
             />
           </Section>
@@ -467,9 +475,10 @@ function blankScene(existingIds: string[]): SceneDefinition {
   return {
     id,
     version: 2,
-    title_he: "",
+    language: { ...DEFAULT_LANGUAGE },
+    title_local: "",
     title_en: "Untitled scene",
-    objective_he: "",
+    objective_local: "",
     objective_en: "",
     success_criteria: [],
     scene: {

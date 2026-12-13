@@ -60,7 +60,7 @@ body,
   flex-shrink: 0;
   height: 100vh;
   background: rgba(20, 16, 12, 0.96);
-  border-left: 1px solid var(--border);
+  border-inline-start: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   overflow-y: auto;
@@ -190,7 +190,7 @@ body,
 .fact-card-marker {
   font-size: 12px;
   color: var(--accent);
-  margin-right: 2px;
+  margin-inline-end: 2px;
 }
 
 .fact-card-content {
@@ -1105,7 +1105,7 @@ body,
   min-width: 280px;
 }
 
-.editor-title-he,
+.editor-title-local,
 .editor-title-en {
   background: transparent;
   border: 1px solid transparent;
@@ -1116,12 +1116,12 @@ body,
   font-size: 16px;
   font-weight: 600;
 }
-.editor-title-he {
+.editor-title-local {
   font-size: 18px;
 }
-.editor-title-he:hover,
+.editor-title-local:hover,
 .editor-title-en:hover,
-.editor-title-he:focus,
+.editor-title-local:focus,
 .editor-title-en:focus {
   border-color: var(--border);
   outline: none;
@@ -1198,7 +1198,7 @@ body,
 
 .editor-panel {
   background: var(--bg-elev);
-  border-left: 1px solid var(--border);
+  border-inline-start: 1px solid var(--border);
   overflow-y: auto;
   padding: 24px 24px 32px;
   display: flex;
@@ -1510,7 +1510,7 @@ body,
   font-family: inherit;
   font-size: 12px;
   cursor: pointer;
-  text-align: left;
+  text-align: start;
 }
 
 .mocks-section-toggle:hover {
@@ -1666,7 +1666,7 @@ body,
   z-index: 10;
 }
 .play-toolbar .mock-toggle {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 /* Give button (when chat is open and player holds an object) */
@@ -1733,7 +1733,7 @@ body,
 .progress-list .muted {
   color: var(--text-faint);
   font-size: 11px;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .progress-line {
   margin: 4px 0 0;
@@ -1819,7 +1819,7 @@ body,
 }
 .import-errors ul {
   margin: 0;
-  padding-left: 20px;
+  padding-inline-start: 20px;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -1838,7 +1838,7 @@ body,
 }
 .import-warnings ul {
   margin: 0;
-  padding-left: 20px;
+  padding-inline-start: 20px;
 }
 .import-ok {
   background: rgba(127, 200, 127, 0.12);
@@ -2294,8 +2294,8 @@ details.mocks-section[open] summary {
 .export-row-value {
   color: var(--text);
   font-weight: 500;
-  text-align: right;
-  margin-left: 16px;
+  text-align: end;
+  margin-inline-start: 16px;
 }
 .export-actions {
   display: flex;

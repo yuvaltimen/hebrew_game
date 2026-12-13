@@ -11,6 +11,7 @@ import type { SessionExport } from "./json";
 export function renderMarkdown(exp: SessionExport): string {
   const { scene, session } = exp;
   const lines: string[] = [];
+  const langName = scene.language?.name ?? "target-language";
 
   lines.push(
     `# Session: ${scene.title_en} — ${session.player_name || "(no name)"}`,
@@ -18,12 +19,13 @@ export function renderMarkdown(exp: SessionExport): string {
   lines.push("");
   lines.push(`**Date:** ${formatDate(session.started_at)}`);
   lines.push(`**Duration:** ${formatDuration(session.duration_seconds)}`);
+  lines.push(`**Language:** ${langName}${scene.language?.label ? ` (${scene.language.label})` : ""}`);
   lines.push(`**Objective:** ${scene.objective_en}`);
   lines.push(`**Reply source:** ${describeReplySource(session)}`);
   if (session.used_mock_mode && !session.used_real_llm) {
     lines.push("");
     lines.push(
-      `> ⚠️ **Every reply in this session came from canned curator-authored data, not the LLM.** Treat the conversation as a flow check, not an authentic Hebrew interaction.`,
+      `> ⚠️ **Every reply in this session came from canned curator-authored data, not the LLM.** Treat the conversation as a flow check, not an authentic ${langName} interaction.`,
     );
   } else if (session.used_mock_mode && session.used_real_llm) {
     lines.push("");
@@ -114,13 +116,13 @@ function renderEvent(
     case "player_message": {
       const npcId = String(ev.data.to ?? "");
       const npcLabel = npcs.get(npcId)?.name_en ?? npcId;
-      const text = String(ev.data.text_he ?? "");
+      const text = String(ev.data.text_local ?? ev.data.text_he ?? "");
       return `> **${player} → ${npcLabel}:** ${text}`;
     }
     case "npc_reply": {
       const npcId = String(ev.data.from ?? "");
       const npcLabel = npcs.get(npcId)?.name_en ?? npcId;
-      const text = String(ev.data.reply_he ?? "");
+      const text = String(ev.data.reply_local ?? ev.data.reply_he ?? "");
       return `> **${npcLabel}:** ${text}`;
     }
     case "concept_revealed": {
@@ -134,7 +136,7 @@ function renderEvent(
     case "npc_met": {
       const npcId = String(ev.data.npc ?? "");
       const npc = npcs.get(npcId);
-      const label = npc ? `${npc.name_en} / ${npc.name_he}` : npcId;
+      const label = npc ? `${npc.name_en} / ${npc.name_local}` : npcId;
       return `*— ${player} approaches **${label}** for the first time.*`;
     }
     case "object_picked_up": {
@@ -164,7 +166,7 @@ function renderEvent(
 function labelEntity(e: Entity | undefined, fallback: string): string {
   if (!e) return fallback;
   if ("name_en" in e && e.name_en) return e.name_en;
-  if ("name_he" in e && e.name_he) return e.name_he;
+  if ("name_local" in e && e.name_local) return e.name_local;
   return fallback;
 }
 

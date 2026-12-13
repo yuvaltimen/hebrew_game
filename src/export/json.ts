@@ -55,7 +55,7 @@ export function buildExport(
       learned_concepts: state.learned_concepts,
       triggers_fired: state.fired_triggers,
       objectives_completed: state.fired_triggers, // simple alias for now
-      vocabulary_used: extractVocab(state),
+      vocabulary_used: extractVocab(state, scene),
       events: stripTranslationsFromEvents(state.events),
       chats: stripTranslationsFromChats(state.chats),
     },
@@ -64,7 +64,7 @@ export function buildExport(
 
 // Translations are kept in runtime state so the player can toggle them in the
 // chat panel mid-session, but the export should be the raw transcript as it
-// happened — Hebrew only. We strip the translation fields here.
+// happened — target-language only. We strip the translation fields here.
 
 function stripTranslationsFromChats(
   chats: SceneRuntimeState["chats"],
@@ -91,18 +91,25 @@ function stripTranslationsFromEvents(
   });
 }
 
-// Extract a deduplicated word list from the player's Hebrew messages. Crude
-// but useful for the teacher's grading. We split on Hebrew/whitespace
-// boundaries and lowercase only the latin parts (Hebrew has no case).
-function extractVocab(state: SceneRuntimeState): string[] {
+// Extract a deduplicated word list from the player's messages in the target
+// language. Crude but useful for the teacher's grading. Uses Unicode property
+// classes so splitting works across scripts (Latin, Hebrew, Arabic, CJK, …).
+// Locale-aware lowercase so e.g. Turkish `İ` folds correctly.
+function extractVocab(state: SceneRuntimeState, scene: SceneDefinition): string[] {
   const seen = new Set<string>();
   const result: string[] = [];
+  const code = scene.language?.code ?? "en";
   for (const messages of Object.values(state.chats)) {
     for (const msg of messages) {
       if (msg.role !== "player") continue;
-      for (const tok of msg.text.split(/[\s.,!?:;()"־׃-]+/)) {
+      for (const tok of msg.text.split(/[\p{P}\p{Z}]+/u)) {
         if (!tok) continue;
-        const norm = /[a-z]/i.test(tok) ? tok.toLowerCase() : tok;
+        let norm: string;
+        try {
+          norm = tok.toLocaleLowerCase(code);
+        } catch {
+          norm = tok.toLowerCase();
+        }
         if (seen.has(norm)) continue;
         seen.add(norm);
         result.push(tok);

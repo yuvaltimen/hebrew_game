@@ -138,7 +138,7 @@ export function appendPlayerMessage(
         turn,
         at: new Date().toISOString(),
         kind: "player_message",
-        data: { to: npcId, text_he: text },
+        data: { to: npcId, text_local: text },
       },
     ],
   };
@@ -170,7 +170,7 @@ export function applyNPCResponse(
     kind: "npc_reply",
     data: {
       from: npcId,
-      reply_he: action.reply_he,
+      reply_local: action.reply_local,
       reply_en: action.reply_en,
       mood: action.mood,
       trust_after: newTrust,
@@ -203,7 +203,7 @@ export function applyNPCResponse(
         ...state.chats[npcId],
         {
           role: "npc",
-          text: action.reply_he,
+          text: action.reply_local,
           translation: action.reply_en,
           mood: action.mood,
           recognized_concepts: action.recognized_concepts,

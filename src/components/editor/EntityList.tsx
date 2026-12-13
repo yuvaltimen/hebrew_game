@@ -16,13 +16,16 @@ import {
   type NPCEntity,
   type ObjectEntity,
   type RelationshipEntity,
+  type SceneLanguage,
 } from "../../types";
+import { dirOf } from "../../i18n";
 import { AttributeEditor } from "./AttributeEditor";
 import { MockResponseList } from "./MockResponseList";
 
 interface Props {
   entities: Entity[];
   concepts: Concept[];
+  language: SceneLanguage;
   onChange: (next: Entity[]) => void;
   onPlace: (entityId: string) => void;
   activePlacementId: string | null;
@@ -40,6 +43,7 @@ const KIND_LABELS: Record<EntityKind, string> = {
 export function EntityList({
   entities,
   concepts,
+  language,
   onChange,
   onPlace,
   activePlacementId,
@@ -111,6 +115,7 @@ export function EntityList({
             entity={e}
             entities={entities}
             concepts={concepts}
+            language={language}
             expanded={expandedIndex === absoluteIdx}
             placing={activePlacementId === e.id}
             onToggle={() =>
@@ -148,7 +153,7 @@ function blankEntity(kind: EntityKind, id: string, entities: Entity[]): Entity {
       return {
         kind: "npc",
         id,
-        name_he: "",
+        name_local: "",
         name_en: "New NPC",
         position: { x: 5, y: 5 },
         theme: THEME_PRESETS[entities.filter((e) => e.kind === "npc").length % THEME_PRESETS.length].theme,
@@ -164,7 +169,7 @@ function blankEntity(kind: EntityKind, id: string, entities: Entity[]): Entity {
       return {
         kind: "object",
         id,
-        name_he: "",
+        name_local: "",
         name_en: "New object",
         initial_location: { kind: "tile", pos: { x: 5, y: 5 } },
         visible_to_player: true,
@@ -174,7 +179,7 @@ function blankEntity(kind: EntityKind, id: string, entities: Entity[]): Entity {
       return {
         kind: "location",
         id,
-        name_he: "",
+        name_local: "",
         name_en: "New location",
         attributes: baseAttrs,
       };
@@ -191,6 +196,7 @@ function EntityRow({
   entity,
   entities,
   concepts,
+  language,
   expanded,
   placing,
   onToggle,
@@ -201,6 +207,7 @@ function EntityRow({
   entity: Entity;
   entities: Entity[];
   concepts: Concept[];
+  language: SceneLanguage;
   expanded: boolean;
   placing: boolean;
   onToggle: () => void;
@@ -209,7 +216,8 @@ function EntityRow({
   onDelete: () => void;
 }) {
   const headerLabel =
-    entity.name_he || entity.name_en || entity.id;
+    entity.name_local || entity.name_en || entity.id;
+  const dir = dirOf(language);
 
   return (
     <div className={`entity-row entity-${entity.kind} ${expanded ? "expanded" : ""}`}>
@@ -217,7 +225,7 @@ function EntityRow({
         <span className={`entity-kind-badge kind-${entity.kind}`}>
           {KIND_LABELS[entity.kind]}
         </span>
-        <span className="entity-name" dir="rtl">
+        <span className="entity-name" dir={dir}>
           {headerLabel}
         </span>
         <code className="entity-id">{entity.id}</code>
@@ -244,12 +252,12 @@ function EntityRow({
             entity.kind === "location") && (
             <div className="scene-form-row">
               <label className="field">
-                <span className="field-label">Hebrew name</span>
+                <span className="field-label">{language.name} name</span>
                 <input
                   type="text"
-                  dir="rtl"
-                  value={entity.name_he ?? ""}
-                  onChange={(e) => onUpdate({ name_he: e.target.value } as Partial<Entity>)}
+                  dir={dir}
+                  value={entity.name_local ?? ""}
+                  onChange={(e) => onUpdate({ name_local: e.target.value } as Partial<Entity>)}
                 />
               </label>
               <label className="field">
@@ -268,6 +276,7 @@ function EntityRow({
               npc={entity}
               entities={entities}
               concepts={concepts}
+              language={language}
               onUpdate={onUpdate}
               onPlace={onPlace}
               placing={placing}
@@ -306,6 +315,7 @@ function NPCFields({
   npc,
   entities,
   concepts,
+  language,
   onUpdate,
   onPlace,
   placing,
@@ -313,6 +323,7 @@ function NPCFields({
   npc: NPCEntity;
   entities: Entity[];
   concepts: Concept[];
+  language: SceneLanguage;
   onUpdate: (patch: Partial<Entity>) => void;
   onPlace: () => void;
   placing: boolean;
@@ -465,6 +476,7 @@ function NPCFields({
         <MockResponseList
           npc={npc}
           concepts={concepts}
+          language={language}
           onChange={(mock_responses) =>
             onUpdate({ mock_responses } as Partial<Entity>)
           }

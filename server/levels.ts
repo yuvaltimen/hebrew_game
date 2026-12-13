@@ -7,7 +7,15 @@
 // already exists. That preserves curator edits to a seeded level across
 // redeploys: once it's in the table, the seed never overwrites it.
 
-import type { Entity, NPCEntity, SceneDefinition } from "../src/types.js";
+import type {
+  Entity,
+  NPCEntity,
+  SceneDefinition,
+  SceneLanguage,
+  Concept,
+  Trigger,
+} from "../src/types.js";
+import { DEFAULT_LANGUAGE } from "../src/types.js";
 import helloWorldSeed from "../src/seedLevels/hello_world.json" with { type: "json" };
 import bakerySeed from "../src/seedLevels/bakery.json" with { type: "json" };
 import shabbatDinnerSeed from "../src/seedLevels/shabbat_dinner.json" with { type: "json" };
@@ -64,14 +72,13 @@ export async function listLevels(): Promise<SceneDefinition[]> {
   // Filter out any pre-v2 rows that might be left over from before the
   // migration. They would crash the start screen otherwise. Curators should
   // delete or re-author them.
-  const rows = (data ?? []).map((row) => row.data as SceneDefinition);
-  const skipped = rows.filter((s) => s?.version !== 2);
-  if (skipped.length > 0) {
-    console.warn(
-      `server: skipping ${skipped.length} non-v2 row(s) in levels table: ${skipped.map((s) => s?.id).join(", ")}`,
-    );
+  const raw = (data ?? []).map((row) => row.data as unknown);
+  const upgraded = raw.map((r) => upgradeLegacyScene(r)).filter(Boolean) as SceneDefinition[];
+  const skipped = raw.length - upgraded.length;
+  if (skipped > 0) {
+    console.warn(`server: skipped ${skipped} non-v2 row(s) in levels table.`);
   }
-  return rows.filter((s) => s?.version === 2);
+  return upgraded;
 }
 
 export async function getLevel(id: string): Promise<SceneDefinition | null> {
@@ -83,7 +90,8 @@ export async function getLevel(id: string): Promise<SceneDefinition | null> {
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(`Supabase getLevel failed: ${error.message}`);
-  return data ? (data.data as SceneDefinition) : null;
+  if (!data) return null;
+  return upgradeLegacyScene(data.data);
 }
 
 export async function saveLevel(level: SceneDefinition): Promise<void> {
@@ -106,6 +114,64 @@ export async function deleteLevel(id: string): Promise<void> {
   if (error) throw new Error(`Supabase deleteLevel failed: ${error.message}`);
 }
 
+// ---- legacy row upgrade ----
+// Rows in Supabase may predate the language block and the _he → _local
+// rename. We migrate on read so old data keeps working with the new engine
+// without a destructive data migration. Returns null if the row isn't v2.
+
+function upgradeLegacyScene(raw: unknown): SceneDefinition | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  if (r.version !== 2) return null;
+
+  // Default language: Hebrew (every existing row predates the field).
+  if (!r.language || typeof r.language !== "object") {
+    r.language = { ...DEFAULT_LANGUAGE } as SceneLanguage;
+  }
+
+  // Top-level _he → _local
+  renameKey(r, "title_he", "title_local");
+  renameKey(r, "objective_he", "objective_local");
+
+  // Entities
+  if (Array.isArray(r.entities)) {
+    for (const e of r.entities as Record<string, unknown>[]) {
+      renameKey(e, "name_he", "name_local");
+      // Mock responses on NPCs
+      if (Array.isArray(e.mock_responses)) {
+        for (const m of e.mock_responses as Record<string, unknown>[]) {
+          renameKey(m, "reply_he", "reply_local");
+        }
+      }
+    }
+  }
+
+  // Concepts
+  if (Array.isArray(r.concepts)) {
+    for (const c of r.concepts as Record<string, unknown>[]) {
+      renameKey(c, "display_he", "display_local");
+    }
+  }
+
+  // Triggers
+  if (Array.isArray(r.triggers)) {
+    for (const t of r.triggers as Record<string, unknown>[]) {
+      renameKey(t, "description_he", "description_local");
+    }
+  }
+
+  return r as unknown as SceneDefinition;
+}
+
+function renameKey(obj: Record<string, unknown>, from: string, to: string): void {
+  if (from in obj && !(to in obj)) {
+    obj[to] = obj[from];
+  }
+  if (from in obj) {
+    delete obj[from];
+  }
+}
+
 // ---- validation ----
 
 function isValidId(id: string): boolean {
@@ -121,6 +187,20 @@ function validate(scene: SceneDefinition): void {
   if (scene.version !== 2) {
     throw new Error("scene.version must be 2");
   }
+
+  // Language
+  if (!scene.language || typeof scene.language !== "object") {
+    throw new Error("scene.language required (code, name, label, direction)");
+  }
+  for (const k of ["code", "name", "label"] as const) {
+    if (typeof scene.language[k] !== "string" || !scene.language[k]) {
+      throw new Error(`scene.language.${k} must be a non-empty string`);
+    }
+  }
+  if (scene.language.direction !== "ltr" && scene.language.direction !== "rtl") {
+    throw new Error(`scene.language.direction must be "ltr" or "rtl"`);
+  }
+
   if (!Array.isArray(scene.tiles) || scene.tiles.length === 0) {
     throw new Error("scene.tiles must be a non-empty 2D array");
   }
@@ -148,9 +228,9 @@ function validate(scene: SceneDefinition): void {
     }
   }
 
-  const conceptIds = new Set(scene.concepts.map((c) => c.id));
-  const npcIds = new Set(
-    scene.entities.filter((e: Entity) => e.kind === "npc").map((e) => e.id),
+  const conceptIds = new Set<string>(scene.concepts.map((c: Concept) => c.id));
+  const npcIds = new Set<string>(
+    scene.entities.filter((e: Entity) => e.kind === "npc").map((e: Entity) => e.id),
   );
 
   for (const e of scene.entities) {
@@ -174,7 +254,7 @@ function validate(scene: SceneDefinition): void {
     }
   }
 
-  for (const t of scene.triggers) {
+  for (const t of scene.triggers as Trigger[]) {
     if (!t.id || !isValidId(t.id)) throw new Error(`trigger has invalid id: ${t.id}`);
     if (!t.condition) throw new Error(`trigger ${t.id} missing condition`);
     if (

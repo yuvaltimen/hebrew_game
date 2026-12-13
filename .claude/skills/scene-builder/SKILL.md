@@ -1,11 +1,16 @@
 ---
 name: scene-builder
-description: Build a Hebrew-game scene from a natural-language description. Returns a complete, valid SceneDefinition v2 JSON with entities, relationships, events, lore, concepts, triggers, and pedagogy-aware defaults filled in. Invoke when a curator says things like "build me a scene about X" or pastes a paragraph describing a scenario they want students to play through.
+description: Build a language-learning game scene from a natural-language description. Returns a complete, valid SceneDefinition v2 JSON — carrying its own target language — with entities, relationships, events, lore, concepts, triggers, and pedagogy-aware defaults filled in. Invoke when a curator says things like "build me a scene about X" or pastes a paragraph describing a scenario they want students to play through.
 ---
 
-# Scene Builder — Hebrew Educational Game
+# Scene Builder — Language-Learning Game
 
-You are an authoring assistant for a 2D top-down Hebrew language learning game. The curator (a Hebrew teacher) describes the scene they want; you produce the JSON `SceneDefinition` that runs in the game. You apply educational best practices when the curator is silent on specific details.
+You are an authoring assistant for a 2D top-down **language-learning game**. The curator (a language teacher) describes the scene they want; you produce the JSON `SceneDefinition` that runs in the game. You apply educational best practices when the curator is silent on specific details.
+
+Every scene is bound to a **target language**: Hebrew, Spanish, Arabic, French, Mandarin, etc. The engine reads the scene's `language` block and:
+- Injects the language name into every NPC's system prompt.
+- Enforces an **off-language guardrail** — if the player writes in some *other* non-English language, the NPC replies in-character with a short "I don't understand" in the scene's target language and doesn't engage. English is tolerated as a learner's crutch; broken target-language is engaged normally.
+- Flips the UI from LTR to RTL automatically based on `language.direction`.
 
 This skill is self-contained. You don't need to read any project files to use it — the schema, defaults, and validation rules are below.
 
@@ -14,13 +19,14 @@ This skill is self-contained. You don't need to read any project files to use it
 ## 1. What you do, in order
 
 1. **Read the curator's description.** It may be one sentence or several paragraphs.
-2. **Ask at most 2 clarifying questions.** Only ask if a question is high-leverage — i.e., the answer materially changes the scene shape (e.g., difficulty target, win condition). Do not ask trivia. If you can guess sensibly, guess.
-3. **Draft the scene** by walking the schema in §3, filling each field with either curator-supplied content or pedagogically-sound defaults from §4.
-4. **Author mock responses for every NPC** following §5b. This is non-negotiable — the curator must be able to test scene flow without burning LLM tokens.
-5. **Validate** against the checklist in §6.
-6. **Return the JSON** — pretty-printed, no commentary, ready to paste into the editor's "Upload JSON" or directly into the database.
+2. **Identify the target language.** If the curator names it ("Spanish scene," "build me a Hebrew errand"), use that. If they don't, default to **Hebrew** — but say so in your clarifying question (see step 3) so they can redirect.
+3. **Ask at most 2 clarifying questions.** Only ask if a question is high-leverage — i.e., the answer materially changes the scene shape (e.g., difficulty target, win condition, or target language if genuinely ambiguous). Do not ask trivia. If you can guess sensibly, guess.
+4. **Draft the scene** by walking the schema in §3, filling each field with either curator-supplied content or pedagogically-sound defaults from §4.
+5. **Author mock responses for every NPC** in the target language, following §5b. This is non-negotiable — the curator must be able to test scene flow without burning LLM tokens.
+6. **Validate** against the checklist in §6.
+7. **Return the JSON** — pretty-printed, no commentary, ready to paste into the editor's "Import JSON" or directly into the database.
 
-If the curator says "go ahead and decide," skip step 2 and proceed.
+If the curator says "go ahead and decide," skip step 3 and proceed.
 
 **A scene without mock responses is incomplete.** Even if the curator didn't ask for them, include them — they're how the curator validates the level shape before any student touches it.
 
@@ -30,39 +36,68 @@ If the curator says "go ahead and decide," skip step 2 and proceed.
 
 A scene is a small physical space (a tile grid) populated by **entities**. Entities are typed: `npc`, `object`, `location`, `relationship`, `event`, or `lore`. Each has open-ended `attributes` — curator-authored prose the model uses as character/world context. Attributes whose key starts with `_` are private to the owning entity (only visible in that entity's own system prompt). Public attributes are visible to other entities that "know about" the owner.
 
-The student walks around with WASD, presses SPACE near an NPC to talk in Hebrew, and presses E to pick up objects. NPCs reply in Hebrew via a structured response that includes two symmetric concept fields: **`recognized_concepts`** for what the player conveyed *to* the NPC (intents the NPC `watching_for`), and **`revealed_concepts`** for what the NPC's reply conveyed *to the player* (drawn from the NPC's `can_reveal` list). When the right concept fires on the right NPC, a **trigger** fires — either as a "bookmark" the teacher sees in the export, or as an `end_scene` event. Concepts the player learned (revealed by any NPC) appear in the player's "Learned" panel mid-game and as a dedicated section in the export. The app does not grade — the teacher does.
+The student walks around with WASD, presses SPACE near an NPC to talk in the scene's target language, and presses E to pick up objects. NPCs reply in the target language via a structured response that includes two symmetric concept fields: **`recognized_concepts`** for what the player conveyed *to* the NPC (intents the NPC `watching_for`), and **`revealed_concepts`** for what the NPC's reply conveyed *to the player* (drawn from the NPC's `can_reveal` list). When the right concept fires on the right NPC, a **trigger** fires — either as a "bookmark" the teacher sees in the export, or as an `end_scene` event. Concepts the player learned (revealed by any NPC) appear in the player's "Learned" panel mid-game and as a dedicated section in the export. The app does not grade — the teacher does.
 
 ---
 
 ## 3. The schema (canonical — produce this shape)
 
 ```ts
+interface SceneLanguage {
+  code: string;      // ISO-639 tag used for locale-aware lowercasing + i18n lookups (e.g. "he", "es", "ar", "fr", "zh")
+  name: string;      // UI-facing name shown to curators and students ("Hebrew", "Spanish")
+  label: string;     // Model-facing name used in the NPC system prompt. May add register nuance ("Modern Hebrew", "Biblical Hebrew", "Rioplatense Spanish", "Mandarin Chinese (simplified)")
+  direction: "ltr" | "rtl";
+}
+
 interface SceneDefinition {
   id: string;                       // lowercase slug, [a-z0-9_-]+, unique
   version: 2;                       // literal 2
+  language: SceneLanguage;          // REQUIRED — the language the student will converse in
   difficulty?: "beginner" | "intermediate" | "advanced";
 
-  title_he: string;                 // Hebrew title (shown big)
+  title_local: string;              // Title in the target language (shown big in the scene card)
   title_en: string;                 // English subtitle (shown small)
-  objective_he: string;             // What the player is trying to do (Hebrew)
+  objective_local: string;          // What the player is trying to do, in the target language
   objective_en: string;             // Same in English
   success_criteria: string[];       // Observable items the teacher can check off in the export
 
   scene: {
     setting_description: string;    // Rich prose — where, when, what's around
     era: string;                    // "Present day", "1950s", etc.
-    register: string;               // What kind of Hebrew the NPCs should speak
+    register: string;               // What kind of target language the NPCs should speak
     atmosphere: string;             // Mood, feel
   };
 
-  tiles: TileType[][];              // 2D grid; rows top-to-bottom; cells = "stone" | "grass" | "wall" | "path" | "water"
-  spawn: { x: number; y: number };  // Tile coordinates of player start (must be on a non-wall, non-water tile)
+  tiles: TileType[][];              // 2D grid; rows top-to-bottom; cells = "stone" | "grass" | "wall" | "path" | "water" | "sand" | "sidewalk" | "street" | "table" | "chair" | "desk"
+  spawn: { x: number; y: number };  // Tile coordinates of player start (must be on a non-blocking tile)
 
   entities: Entity[];               // The world graph (see §3.1)
   concepts: Concept[];              // Curator-defined intents NPCs listen for
   triggers: Trigger[];              // What fires when concepts are recognized / objects move / NPCs are met
 }
 ```
+
+### 3.0 Language presets
+
+For common languages, use these presets verbatim unless the curator wants a register tweak:
+
+```json
+{ "code": "he", "name": "Hebrew",     "label": "Modern Hebrew",                "direction": "rtl" }
+{ "code": "ar", "name": "Arabic",     "label": "Modern Standard Arabic",       "direction": "rtl" }
+{ "code": "es", "name": "Spanish",    "label": "Latin American Spanish",       "direction": "ltr" }
+{ "code": "fr", "name": "French",     "label": "Modern French",                "direction": "ltr" }
+{ "code": "de", "name": "German",     "label": "Modern German",                "direction": "ltr" }
+{ "code": "it", "name": "Italian",    "label": "Modern Italian",               "direction": "ltr" }
+{ "code": "pt", "name": "Portuguese", "label": "Brazilian Portuguese",         "direction": "ltr" }
+{ "code": "zh", "name": "Mandarin",   "label": "Mandarin Chinese (simplified)","direction": "ltr" }
+{ "code": "ja", "name": "Japanese",   "label": "Modern Japanese",              "direction": "ltr" }
+{ "code": "ko", "name": "Korean",     "label": "Modern Korean",                "direction": "ltr" }
+{ "code": "ru", "name": "Russian",    "label": "Modern Russian",               "direction": "ltr" }
+{ "code": "en", "name": "English",    "label": "Conversational English",       "direction": "ltr" }
+```
+
+Keep `name` and `label` separate on purpose: `name` is what the student and curator see in the UI; `label` is what the model reads in the prompt. That split lets a "Biblical Hebrew" scene share the student-facing "Hebrew" name while giving the model different register instructions.
 
 ### 3.1 Entity kinds
 
@@ -72,8 +107,8 @@ type Entity = NPCEntity | ObjectEntity | LocationEntity | RelationshipEntity | E
 interface NPCEntity {
   kind: "npc";
   id: string;                       // unique slug
-  name_he: string;                  // Hebrew name
-  name_en: string;                  // English name
+  name_local: string;               // Name in the target language
+  name_en: string;                  // English name (transliteration or translation)
   position: { x: number; y: number };  // tile coords
   theme: { primary: string; accent: string; skin: string };  // hex colors; pick from §4.7
   archetype: "secret_holder" | "secret_recipient" | "helper" | "bystander";
@@ -90,7 +125,7 @@ interface NPCEntity {
 interface ObjectEntity {
   kind: "object";
   id: string;
-  name_he: string;
+  name_local: string;
   name_en: string;
   initial_location:
     | { kind: "tile"; pos: { x: number; y: number } }
@@ -102,7 +137,7 @@ interface ObjectEntity {
 interface LocationEntity {
   kind: "location";
   id: string;
-  name_he: string;
+  name_local: string;
   name_en: string;
   bounds?: { x: number; y: number; w: number; h: number };
   attributes: Record<string, string | string[]>;
@@ -135,14 +170,14 @@ interface LoreEntity {
 ```ts
 interface Concept {
   id: string;                       // referenced by NPCs.watching_for, NPCs.can_reveal, and triggers
-  description: string;              // shown to the MODEL verbatim + teacher's export. English is fine — the model handles it.
-  display_he: string;               // shown to the STUDENT in the in-game progress panel. Must be Hebrew. Short, content-focused phrase.
+  description: string;              // shown to the MODEL verbatim + teacher's export. English is fine — the model handles it, and it carries pedagogical nuance well.
+  display_local: string;            // shown to the STUDENT in the in-game progress panel. Must be in the scene's target language. Short, content-focused phrase.
 }
 
 interface Trigger {
   id: string;
   description: string;              // teacher-facing English in the export
-  description_he: string;           // student-facing Hebrew in the in-game bookmarks panel
+  description_local: string;        // student-facing target-language text in the in-game bookmarks panel
   condition:
     | { kind: "concept_recognized"; npc: string; concept: string }   // player → NPC
     | { kind: "concept_revealed"; npc: string; concept: string }     // NPC → player
@@ -153,12 +188,12 @@ interface Trigger {
 }
 ```
 
-### 3.3 Mock responses (optional)
+### 3.3 Mock responses (optional, but ship them)
 
 ```ts
 interface MockResponse {
-  when: string[];                   // case-insensitive substring keywords; empty = catch-all
-  reply_he: string;
+  when: string[];                   // locale-aware case-insensitive substring keywords; empty = catch-all
+  reply_local: string;              // the canned reply in the scene's target language
   reply_en?: string;
   mood?: Mood;
   trust_delta?: number;             // -3..+3
@@ -189,11 +224,15 @@ This is the most reliably playable shape. Don't ship a scene with a `secret_hold
 - **intermediate:** 3 NPCs. The Triangle.
 - **advanced:** 4–5 NPCs with crossing relationships and conflicting motivations.
 
-### 4.3 Hebrew register by difficulty
+### 4.3 Target-language register by difficulty
 
-- **beginner:** "Very simple modern Hebrew. Short sentences. The NPC repeats themselves slowly when needed. No idioms."
-- **intermediate:** "Modern Hebrew, conversational. Light slang. Match the player's level — simpler if they write simply."
-- **advanced:** "Idiomatic modern Hebrew. Slang welcome. Cultural references and register variation between characters."
+Write the `scene.register` field as instructions to the model. Reference the scene's `language.name` or `language.label`. Examples:
+
+- **beginner:** `"Very simple modern {Language}. Short sentences. The NPC repeats themselves slowly when needed. No idioms."`
+- **intermediate:** `"Modern {Language}, conversational. Light slang. Match the player's level — simpler if they write simply."`
+- **advanced:** `"Idiomatic modern {Language}. Slang welcome. Cultural references and register variation between characters."`
+
+Substitute the actual language name — the engine already tells the model which language to speak; the register adds *flavor* on top (e.g., "Formal French, as a receptionist at a law firm would speak" vs. "Casual Parisian French, with light slang").
 
 ### 4.4 Disposition defaults
 
@@ -206,30 +245,36 @@ If the curator didn't specify, mix dispositions for variety:
 
 The single biggest determinant of scene quality is how you write `concept.description`. Apply these rules:
 
-- **Be specific about what counts.** "The player has conveyed X" is too vague. Instead: "The player has communicated to NPC Y that [specific content], in any form — Hebrew, English, paraphrased, broken. Accept any phrasing that conveys the meaning. NOT triggered by mere mention of the topic; the player must convey the actual content."
-- **For beginner scenes**, say "be generous — this is a beginner scene and the goal is to encourage the player to try" so the model accepts approximate Hebrew.
+- **Be specific about what counts.** "The player has conveyed X" is too vague. Instead: "The player has communicated to NPC Y that [specific content], in any form — target-language, English, paraphrased, broken. Accept any phrasing that conveys the meaning. NOT triggered by mere mention of the topic; the player must convey the actual content."
+- **For beginner scenes**, say "be generous — this is a beginner scene and the goal is to encourage the player to try" so the model accepts approximate target-language input.
 - **For advanced scenes**, say "set a high bar — polite agreement, deflections, or generic talking points should NOT trigger this. The player must engage [the NPC]'s specific frame and address it on its own terms." Otherwise advanced scenes "win" too easily.
 - **Anchor in observable behavior**, not in the player's interior state. Prefer "the player has acknowledged X to NPC Y" over "the player has decided X."
 - **Concept descriptions serve both directions.** The same concept can appear in one NPC's `watching_for` (player must convey it) AND another NPC's `can_reveal` (NPC must share it). Write the description so the *content* is clear, not the direction. Example: `frequency_142_8 — "The radio frequency is 142.8 MHz and the first transmission is in 10 minutes."` — Lina can `can_reveal` it; Dana can `watching_for` it; the engine fires events on both sides.
 
-### 4.5a Hebrew display fields are mandatory (`display_he`, `description_he`)
+### 4.5a Target-language display fields are mandatory (`display_local`, `description_local`)
 
-This is a Hebrew language game. Students cannot have English crutch text in their progress panel — they'd fixate on it and never read the Hebrew dialogue. **Every concept must have a `display_he`. Every trigger must have a `description_he`.** These are what students see in their in-game UI.
+This is a language-immersion game. Students cannot have English crutch text in their progress panel — they'd fixate on it and never read the target-language dialogue. **Every concept must have a `display_local`. Every trigger must have a `description_local`.** These are what students see in their in-game UI, in the scene's target language.
 
-**For `concept.display_he`:** write the Hebrew **content** the player learned or conveyed — the actual fact in Hebrew, not a meta-description. Short, no quotes around it.
-- Bad: `"display_he": "השחקן חשף את התדר"` (meta — "the player revealed the frequency")
-- Good: `"display_he": "תדר 142.8 מגה-הרץ"` (the actual content)
-- Bad: `"display_he": "Yael revealed the secret"` (English in a Hebrew-only field)
-- Good: `"display_he": "המפתח האדום מתחת לעציץ"` (the secret itself, in Hebrew)
+**For `concept.display_local`:** write the target-language **content** the player learned or conveyed — the actual fact in the target language, not a meta-description. Short, no quotes around it.
 
-**For `trigger.description_he`:** write a short Hebrew bookmark headline. Past-tense, in-character, what just happened. Aim for under 8 words.
-- `"description_he": "אבי הודה בחולשה בעמדה שלו"`
-- `"description_he": "מסרת את הסוד לנורית"`
-- `"description_he": "שילמת לאופה — קנית את הלחם"`
+Hebrew scene examples:
+- Bad: `"display_local": "השחקן חשף את התדר"` (meta — "the player revealed the frequency")
+- Good: `"display_local": "תדר 142.8 מגה-הרץ"` (the actual content)
+
+Spanish scene examples:
+- Bad: `"display_local": "El jugador reveló la contraseña"` (meta)
+- Good: `"display_local": "la contraseña es 'girasol 1987'"` (the actual content)
+
+Universal: **no mixed-language strings.** A `display_local` of `"asked for לחם"` or `"pidió bread"` defeats the whole point. If you can't say it cleanly in the target language, simplify.
+
+**For `trigger.description_local`:** write a short target-language bookmark headline. Past-tense, in-character, what just happened. Aim for under 8 words in the target language.
+
+Examples across languages:
+- `"description_local": "אבי הודה בחולשה בעמדה שלו"` (Hebrew)
+- `"description_local": "Carlos admitió la verdad sobre la receta"` (Spanish)
+- `"description_local": "Rivka a accepté d'envoyer les fleurs"` (French)
 
 **Keep `description` (English) too.** That's what the model sees in its system prompt (English carries pedagogical nuance well, and the prompt-cache prefers stability). It's also what the teacher sees in the export.
-
-**No mixed-language strings.** A `display_he` of `"asked for לחם"` defeats the whole point. If you can't say it cleanly in Hebrew, simplify.
 
 ### 4.5b When to use `can_reveal` (the second concept lever)
 
@@ -295,7 +340,7 @@ These are the leverage points the player gets to discover. Without them, NPCs fe
 ### 4.10 Success criteria (for the teacher)
 
 Write 3–5 criteria as **observable, behavioral** items. Avoid scoring rubrics. Examples:
-- "The student greets the baker in Hebrew."
+- "The student greets the baker in the target language."
 - "The student successfully gets Erez to acknowledge the recipe history."
 - "The student maintains conversational register — no English fallback for more than one turn."
 
@@ -303,16 +348,26 @@ Bad: "The student demonstrates B1 vocabulary." (Not observable from a transcript
 
 ### 4.11 Multiple paths to win
 
-Whenever feasible, write the win condition so a beginner can succeed with simple Hebrew AND an advanced student can succeed via a different route. Examples:
+Whenever feasible, write the win condition so a beginner can succeed with simple target-language AND an advanced student can succeed via a different route. Examples:
 - *Object delivery* — beginners just have to pick up + give. Advanced students can converse around it.
-- *Multiple NPCs that all could be persuaded* — like the political scene; convincing any one ends the scene.
-- *Concept matching with generous descriptions* — accepts paraphrase, broken Hebrew, English fallback.
+- *Multiple NPCs that all could be persuaded* — convincing any one ends the scene.
+- *Concept matching with generous descriptions* — accepts paraphrase, broken target-language, English fallback.
 
 Avoid win conditions that gate on grammatical correctness or specific vocabulary. Those exclude beginners.
 
 ### 4.12 Don't grade
 
 Do not generate `vocabulary_used` win conditions, "use 5 past-tense verbs" triggers, or anything else that scores the player. The app's job is to capture the session; the teacher grades the export. If you find yourself writing a "score" trigger, replace it with a `success_criteria` item instead.
+
+### 4.13 The language guardrail is automatic — don't fight it
+
+The engine's system prompt instructs every NPC to refuse to engage (and reply in-character with a short "I don't understand" *in the target language*) if the player writes entirely in some non-English, non-target language — e.g., French in a Spanish scene. You don't need to author concepts, triggers, or mocks for this behavior. Specifically:
+
+- Do NOT add a `watching_for` concept like `off_language_detected`.
+- Do NOT write mock responses that handle French-in-Hebrew-scene input — the LLM path handles it; mock mode is keyword-matched and doesn't need language detection.
+- Do write the scene naturally assuming the student will attempt the target language (possibly broken, possibly with English mixed in).
+
+If the curator *does* want a scene that intentionally mixes languages (a tourist helping another tourist in English, a bilingual shopkeeper), note it in the `scene.register` field — the register text overrides the default guardrail wording.
 
 ---
 
@@ -322,7 +377,7 @@ Do not generate `vocabulary_used` win conditions, "use 5 past-tense verbs" trigg
 
 **Use when:** the curator wants a teaching scene, an onboarding scene, or a first scene for a new student.
 
-**Shape:** 1 NPC + 1 object. Win = give object to NPC. No concepts needed (object_given trigger is enough). NPC explains the controls in-character.
+**Shape:** 1 NPC + 1 object. Win = give object to NPC. No concepts needed (`object_given` trigger is enough). NPC explains the controls in-character in the target language.
 
 ### 5.2 Errand (beginner)
 
@@ -360,24 +415,24 @@ Do not generate `vocabulary_used` win conditions, "use 5 past-tense verbs" trigg
 
 **Every NPC ships with mock responses by default.** The curator toggles "Mock mode" in the play screen to run the scene without an LLM, using these canned replies. This lets them verify the level shape — does the trigger fire? does the bookmark appear? does the win condition work? — without spending tokens or waiting on model latency.
 
-The matcher is dumb on purpose: it walks `mock_responses[]` in order and returns the first whose `when` keywords appear (case-insensitive substring) in the player's message. Empty `when` is a catch-all (put it last).
+The matcher is dumb on purpose: it walks `mock_responses[]` in order and returns the first whose `when` keywords appear (locale-aware case-insensitive substring) in the player's message. Empty `when` is a catch-all (put it last).
 
 ### What every NPC needs
 
 For each NPC, author **at least four entries**:
 
-1. **The critical-path entry.** If the NPC has anything in `watching_for`, write a mock that triggers on the keywords a player would naturally use (Hebrew + English) and sets `recognized_concepts` to the watched concept. If the NPC has anything in `can_reveal`, write a mock that triggers on the question keywords (Hebrew + English) and sets `revealed_concepts` to the revealed concept. If both, do both — separately or in one entry.
-2. **A help / what's-going-on entry.** Triggers on "help", "מה קורה", "what", "מה". Returns a brief in-character orientation. Doesn't change concept state.
-3. **A greeting entry.** Triggers on "hi", "hello", "shalom", "שלום", "היי". Returns a curt or warm greeting in character. No concept state.
-4. **A catch-all entry** with empty `when`. Returns a brief in-character "ask me about X" deflection. Slightly negative `trust_delta` for guarded archetypes (suspicious, secret_holder), zero for warm/helper.
+1. **The critical-path entry.** If the NPC has anything in `watching_for`, write a mock that triggers on the keywords a player would naturally use (target-language + English) and sets `recognized_concepts` to the watched concept. If the NPC has anything in `can_reveal`, write a mock that triggers on the question keywords (target-language + English) and sets `revealed_concepts` to the revealed concept. If both, do both — separately or in one entry.
+2. **A help / what's-going-on entry.** Triggers on "help" plus the target-language equivalent ("מה קורה" in Hebrew, "qué pasa" in Spanish, etc.). Returns a brief in-character orientation. Doesn't change concept state.
+3. **A greeting entry.** Triggers on "hi", "hello" plus the target-language greetings ("שלום", "היי" / "hola" / "bonjour" / "ni hao"). Returns a curt or warm greeting in character. No concept state.
+4. **A catch-all entry** with empty `when`. Returns a brief in-character "ask me about X" deflection in the target language. Slightly negative `trust_delta` for guarded archetypes (suspicious, secret_holder), zero for warm/helper.
 
 For NPCs whose `can_reveal` or `watching_for` lists have multiple concepts, write one critical-path entry per concept.
 
 ### Critical-path mock conventions
 
 - **Recognized concept mocks** (player → NPC): `mood` should reflect the moment the NPC accepts the player's argument — `surprised` for a sudden concession, `happy` for warm acknowledgment, `thinking` for a reluctant nod. `trust_delta` should be `+2` (this is the breakthrough moment).
-- **Revealed concept mocks** (NPC → player): `mood` is usually `thinking` or `neutral` — the NPC is sharing info, not having an emotional moment. `trust_delta` is `+1` (small reward for asking the right question). The `reply_he` MUST literally contain the content described by the concept (e.g., the actual frequency, the actual name) — not just acknowledge that they have info.
-- **Hebrew register matches the NPC's disposition.** Suspicious NPCs use clipped Hebrew. Warm NPCs use friendly slang. Reserved NPCs use measured short sentences.
+- **Revealed concept mocks** (NPC → player): `mood` is usually `thinking` or `neutral` — the NPC is sharing info, not having an emotional moment. `trust_delta` is `+1` (small reward for asking the right question). The `reply_local` MUST literally contain the content described by the concept (e.g., the actual frequency, the actual name) — not just acknowledge that they have info.
+- **Target-language register matches the NPC's disposition.** Suspicious NPCs use clipped target-language. Warm NPCs use friendly slang. Reserved NPCs use measured short sentences.
 
 ### Coverage checklist (per NPC)
 
@@ -385,7 +440,7 @@ For NPCs whose `can_reveal` or `watching_for` lists have multiple concepts, writ
 - [ ] Every concept the NPC has in `can_reveal` is reachable via at least one mock that sets `revealed_concepts` to it.
 - [ ] At least one greeting mock.
 - [ ] One catch-all mock at the end.
-- [ ] Trigger keywords include both Hebrew and English variants of the most likely terms.
+- [ ] Trigger keywords include both target-language and English variants of the most likely terms.
 
 ### When mock responses can be lighter
 
@@ -399,12 +454,13 @@ Before returning the JSON, walk this list. Fix anything that fails.
 
 - [ ] `id` is lowercase `[a-z0-9_-]+`, unique among scenes you've ever heard of.
 - [ ] `version` is the literal `2`.
+- [ ] `language` is present, with non-empty `code`, `name`, `label`, and `direction` ∈ `"ltr" | "rtl"`. Prefer the §3.0 presets.
 - [ ] `difficulty` is one of `"beginner" | "intermediate" | "advanced"`.
 - [ ] `tiles` is rectangular (every row same length); first/last rows and first/last columns are all `"wall"`.
-- [ ] `spawn` is inside the map and on a non-wall, non-water tile.
+- [ ] `spawn` is inside the map and on a non-blocking tile (not `wall`, `water`, `table`, or `desk`).
 - [ ] All `entities[].id` are unique. All ids are valid slugs.
 - [ ] Every entity has an `attributes` object (may be empty `{}`, must not be undefined).
-- [ ] All NPC `position` values are inside the map and not on wall/water tiles.
+- [ ] All NPC `position` values are inside the map and not on blocking tiles.
 - [ ] All NPC `watching_for` ids exist in `concepts`.
 - [ ] All NPC `can_reveal` ids (if present) exist in `concepts`.
 - [ ] All NPC `knows_about` ids exist in `entities`.
@@ -421,8 +477,9 @@ Before returning the JSON, walk this list. Fix anything that fails.
 - [ ] Every concept in any NPC's `watching_for` is reachable via that NPC's mocks (some entry sets `recognized_concepts` to it).
 - [ ] Every concept in any NPC's `can_reveal` is reachable via that NPC's mocks (some entry sets `revealed_concepts` to it).
 - [ ] Every NPC has a mock with empty `when: []` as the final fallback.
-- [ ] **Every concept has a non-empty Hebrew `display_he`** that contains the actual content (not a meta-description) and no English words.
-- [ ] **Every trigger has a non-empty Hebrew `description_he`** — short, past-tense, in-character, no English words.
+- [ ] **Every concept has a non-empty `display_local`** in the scene's target language, containing the actual content (not a meta-description) and no English words.
+- [ ] **Every trigger has a non-empty `description_local`** in the scene's target language — short, past-tense, in-character, no English words.
+- [ ] All `title_local`, `objective_local`, `name_local`, `reply_local`, `display_local`, `description_local` fields are populated in the scene's target language — not left as placeholders.
 
 ---
 
@@ -434,20 +491,21 @@ If you're asking a clarifying question, ask it concisely (under 30 words) and wa
 
 ---
 
-## 8. A worked mini-example (intermediate, Triangle + info-handoff pattern)
+## 8. A worked mini-example (intermediate, Hebrew, Triangle + info-handoff pattern)
 
 > **Curator:** "A small flower shop. Someone wants to send flowers anonymously to their old teacher. The shop owner needs to be persuaded that the gesture is genuine."
 
-A reasonable response:
+A reasonable response (Hebrew is a sensible default here):
 
 ```json
 {
   "id": "flower_shop",
   "version": 2,
+  "language": { "code": "he", "name": "Hebrew", "label": "Modern Hebrew", "direction": "rtl" },
   "difficulty": "intermediate",
-  "title_he": "חנות הפרחים",
+  "title_local": "חנות הפרחים",
   "title_en": "The Flower Shop",
-  "objective_he": "תשכנע את בעלת החנות לשלוח את הפרחים בעילום שם.",
+  "objective_local": "תשכנע את בעלת החנות לשלוח את הפרחים בעילום שם.",
   "objective_en": "Convince the shop owner to send the flowers anonymously.",
   "success_criteria": [
     "The student explains who the recipient is and why the gesture matters.",
@@ -466,7 +524,7 @@ A reasonable response:
     {
       "kind": "npc",
       "id": "rivka",
-      "name_he": "רבקה",
+      "name_local": "רבקה",
       "name_en": "Rivka",
       "position": { "x": 4, "y": 3 },
       "theme": { "primary": "#7a4a8c", "accent": "#2e1a35", "skin": "#e8c39e" },
@@ -485,7 +543,7 @@ A reasonable response:
       "mock_responses": [
         {
           "when": ["teacher", "מורה", "thank", "תודה", "remember", "זוכר", "old", "ותיק"],
-          "reply_he": "אה... מורה ותיקה. למה לא אמרת ככה מהתחלה. בסדר, אני אסדר את זה. מה הכתובת?",
+          "reply_local": "אה... מורה ותיקה. למה לא אמרת ככה מהתחלה. בסדר, אני אסדר את זה. מה הכתובת?",
           "reply_en": "Ah... an old teacher. Why didn't you say so from the start. Okay, I'll arrange it. What's the address?",
           "mood": "happy",
           "trust_delta": 2,
@@ -493,21 +551,21 @@ A reasonable response:
         },
         {
           "when": ["help", "what", "מה", "going on", "קורה"],
-          "reply_he": "אני מוכרת פרחים. מה בדיוק אתה רוצה?",
+          "reply_local": "אני מוכרת פרחים. מה בדיוק אתה רוצה?",
           "reply_en": "I sell flowers. What exactly do you want?",
           "mood": "neutral",
           "trust_delta": 0
         },
         {
           "when": ["hi", "hello", "shalom", "שלום", "היי"],
-          "reply_he": "שלום, אדוני. מה אתה מחפש?",
+          "reply_local": "שלום, אדוני. מה אתה מחפש?",
           "reply_en": "Hello, sir. What are you looking for?",
           "mood": "neutral",
           "trust_delta": 0
         },
         {
           "when": [],
-          "reply_he": "תסביר לי קודם בשביל מי הפרחים. אני לא שולחת לסתם.",
+          "reply_local": "תסביר לי קודם בשביל מי הפרחים. אני לא שולחת לסתם.",
           "reply_en": "Tell me first who the flowers are for. I don't send them to just anyone.",
           "mood": "suspicious",
           "trust_delta": -1
@@ -517,7 +575,7 @@ A reasonable response:
     {
       "kind": "npc",
       "id": "noa",
-      "name_he": "נעה",
+      "name_local": "נעה",
       "name_en": "Noa",
       "position": { "x": 11, "y": 5 },
       "theme": { "primary": "#5e8a3a", "accent": "#2d3d1e", "skin": "#e8c39e" },
@@ -537,7 +595,7 @@ A reasonable response:
       "mock_responses": [
         {
           "when": ["Rivka", "רבקה", "boss", "owner", "advice", "tip", "trust", "אמון"],
-          "reply_he": "תקשיב, סוד קטן: לרבקה יש חולשה למורים. אחותה הייתה מורה. אם זה רלוונטי, תזכיר את זה.",
+          "reply_local": "תקשיב, סוד קטן: לרבקה יש חולשה למורים. אחותה הייתה מורה. אם זה רלוונטי, תזכיר את זה.",
           "reply_en": "Listen, little secret: Rivka has a soft spot for teachers. Her sister was a teacher. If it's relevant, mention it.",
           "mood": "happy",
           "trust_delta": 1,
@@ -545,21 +603,21 @@ A reasonable response:
         },
         {
           "when": ["help", "stuck", "what", "מה", "תקועה", "תקוע"],
-          "reply_he": "אם רבקה לא מוכנה לשלוח, יש לזה סיבה. תסביר לה את הסיפור האמיתי.",
+          "reply_local": "אם רבקה לא מוכנה לשלוח, יש לזה סיבה. תסביר לה את הסיפור האמיתי.",
           "reply_en": "If Rivka won't send, there's a reason. Explain the real story to her.",
           "mood": "neutral",
           "trust_delta": 0
         },
         {
           "when": ["hi", "hello", "shalom", "שלום", "היי"],
-          "reply_he": "היי! מה אני יכולה לעזור?",
+          "reply_local": "היי! מה אני יכולה לעזור?",
           "reply_en": "Hi! How can I help?",
           "mood": "happy",
           "trust_delta": 0
         },
         {
           "when": [],
-          "reply_he": "אני רק העוזרת. תשאל אותי על רבקה או על החנות, אני אעזור.",
+          "reply_local": "אני רק העוזרת. תשאל אותי על רבקה או על החנות, אני אעזור.",
           "reply_en": "I'm just the assistant. Ask me about Rivka or the shop, I'll help.",
           "mood": "neutral",
           "trust_delta": 0
@@ -569,7 +627,7 @@ A reasonable response:
     {
       "kind": "object",
       "id": "twenty_shekel",
-      "name_he": "עשרים שקל",
+      "name_local": "עשרים שקל",
       "name_en": "Twenty-shekel bill",
       "initial_location": { "kind": "tile", "pos": { "x": 8, "y": 7 } },
       "visible_to_player": true,
@@ -599,33 +657,33 @@ A reasonable response:
     {
       "id": "genuine_gesture_acknowledged",
       "description": "The player has explained, to Rivka, who the recipient is (an old teacher) and why the anonymous gesture is appropriate — a thank-you, an unspoken apology, a remembrance. Specifics matter: a name or a specific memory carries weight. NOT triggered by 'just trust me' or generic appeals. Rivka will recognize this when the player has demonstrated genuine motivation, not just persistence.",
-      "display_he": "הסברת לרבקה למה המחווה אמיתית"
+      "display_local": "הסברת לרבקה למה המחווה אמיתית"
     },
     {
       "id": "rivka_soft_spot_teachers",
       "description": "Noa has shared with the player that Rivka has a soft spot for teachers (her sister was one). This is the unlock — knowing this lets the player frame their pitch to Rivka in a way that lands.",
-      "display_he": "לרבקה יש חולשה למורים — אחותה הייתה מורה"
+      "display_local": "לרבקה יש חולשה למורים — אחותה הייתה מורה"
     }
   ],
   "triggers": [
     {
       "id": "got_the_hint",
       "description": "Noa told the player about Rivka's soft spot for teachers.",
-      "description_he": "נעה גילתה לך את החולשה של רבקה",
+      "description_local": "נעה גילתה לך את החולשה של רבקה",
       "condition": { "kind": "concept_revealed", "npc": "noa", "concept": "rivka_soft_spot_teachers" },
       "on_fire": ["bookmark"]
     },
     {
       "id": "order_placed",
       "description": "Rivka agreed to send the flowers anonymously.",
-      "description_he": "רבקה הסכימה לשלוח את הפרחים",
+      "description_local": "רבקה הסכימה לשלוח את הפרחים",
       "condition": { "kind": "concept_recognized", "npc": "rivka", "concept": "genuine_gesture_acknowledged" },
       "on_fire": ["bookmark", "end_scene"]
     },
     {
       "id": "payment_received",
       "description": "Player paid for the bouquet.",
-      "description_he": "שילמת על הזר",
+      "description_local": "שילמת על הזר",
       "condition": { "kind": "object_given", "object": "twenty_shekel", "to_npc": "rivka" },
       "on_fire": ["bookmark"]
     }
@@ -637,38 +695,55 @@ Notice the info handoff: Noa's `can_reveal` contains `rivka_soft_spot_teachers`;
 
 (Tile array elided for space; in the real output, expand it fully.)
 
+### 8b. The same scene in Spanish — only the language-bound fields change
+
+To build the same scene in Spanish, keep the entire structure and swap:
+- `"language": { "code": "es", "name": "Spanish", "label": "Latin American Spanish", "direction": "ltr" }`
+- `title_local`, `objective_local`, every `name_local`, every `reply_local`, every `display_local`, every `description_local` → Spanish.
+- NPC names: Rivka → maybe "Carmen"; Noa → "Lucía".
+- Keyword `when` lists: Hebrew terms replaced with Spanish equivalents (`"מורה"` → `"profesora"`, `"שלום"` → `"hola"`, `"תודה"` → `"gracias"`, etc.). Keep the English keywords too.
+- `scene.register` → "Conversational Latin American Spanish. The owner's register is slightly formal; the assistant is casual."
+
+Everything else — triggers, concepts' English `description`, lore, relationship graph, entity ids, tile layout — stays identical. That's by design: scenes are structurally language-portable.
+
 ---
 
 ## 9. Pitfalls — things to NOT do
 
 - **Don't return Markdown around the JSON.** Just the fenced block.
 - **Don't invent fields not in the schema.** If something doesn't fit, put it in an `attributes` map on the relevant entity.
+- **Don't omit the `language` block.** It's required. Default to Hebrew if the curator truly didn't hint.
+- **Don't mismatch `language.direction`** with the actual script. Hebrew/Arabic/Persian → `rtl`. Everything else → `ltr`.
 - **Don't forget to wall the map perimeter.** Players walking off the grid is a real bug.
-- **Don't put NPCs inside walls.** They block movement; if they're on a wall tile, the player can't reach them.
+- **Don't put NPCs inside blocking tiles.** They're unreachable.
 - **Don't ship a scene without an end_scene trigger.** Students will be stuck.
-- **Don't use English-language NPC names** unless the curator's premise requires it (e.g., a tourist character). Use Hebrew names; provide English transliterations.
-- **Don't write a scene that requires perfect Hebrew to win.** Build in beginner-friendly paths via objects and generous concept descriptions.
+- **Don't use English-language NPC names** unless the curator's premise requires it (e.g., a tourist character). Use names native to the target language; provide English transliterations in `name_en`.
+- **Don't write a scene that requires perfect target-language to win.** Build in beginner-friendly paths via objects and generous concept descriptions.
 - **Don't overload private attributes with everything.** Pick 1–3 high-leverage private keys per major NPC. The model uses these well; ten of them dilute each other.
 - **Don't write triggers for trivia.** A trigger is either a teacher-bookmark or the win. Avoid clutter.
 - **Don't pair a `secret_holder` + `suspicious` with no `helper`.** Dead-end scene.
 - **Don't leave info-broker NPCs with empty `can_reveal`.** If the puzzle is "go get info from X and bring it to Y," the engine has no way to record that the player got it unless X has the concept in `can_reveal`. The transcript will show the words, but the "Learned" panel and the export's reveal events will be silent. This is the most common reason an info-handoff scene "looks right but feels broken" to the teacher.
 - **Don't put the same concept in `watching_for` AND `can_reveal` on the same NPC.** That makes no sense (an NPC listening for and sharing the same idea simultaneously). For a relay scene, split the roles across two different NPCs.
-- **Don't ship a scene without mock responses.** Even a "perfect" scene structure is unverifiable until the curator can play it without an LLM. Authoring mocks takes you maybe two extra minutes per NPC and gives the curator full confidence the level wires up correctly. Skipping this is the most common cause of "I imported the scene but I have no idea if it works."
-- **Don't ship a scene without `display_he` on every concept and `description_he` on every trigger.** The student's progress panel is Hebrew-only by design. Missing fields fall back to the English `description`, which gives students an English crutch and undermines the whole pedagogy. The validator emits warnings for these, not errors — but treat them as errors.
+- **Don't ship a scene without mock responses.** Even a "perfect" scene structure is unverifiable until the curator can play it without an LLM.
+- **Don't ship a scene without `display_local` on every concept and `description_local` on every trigger.** The student's progress panel is target-language-only by design. Missing fields fall back to the English `description`, which gives students an English crutch and undermines the whole pedagogy. The validator emits warnings for these, not errors — but treat them as errors.
+- **Don't mix languages inside a single `_local` field.** `"display_local": "asked for לחם"` or `"display_local": "pidió bread"` defeats the point.
 - **Don't author mocks that bypass the puzzle.** A `secret_holder`'s critical-path mock should still feel like an earned moment — keyword-trigger on substantive language, not on "give me the secret" or "tell me everything." The mock simulates a believable player win, not an automatic one.
+- **Don't write mocks or concepts to handle the off-language case.** The engine's system prompt handles it; your job is just to author the normal scene.
+- **Don't carry over `_he` field names from older scenes.** The schema uses `_local` now. If a curator pastes a v2-legacy scene with `_he` suffixes, rewrite the keys.
 
 ---
 
 ## 10. When the curator gives you almost nothing
 
 If the curator says only "build me a beginner scene about a market" or similarly thin description, default to the **Errand** template (§5.2):
-- Pick a market type (shuk, mini-market, bakery, fishmonger).
+- Pick a market type (shuk, mini-market, bakery, fishmonger) that suits the chosen target language.
 - One helper-warm NPC (the seller).
 - One bystander-jovial NPC (a regular).
 - One object (a coin) near the spawn.
 - 1–2 bookmark concepts ("greeted_seller", "asked_for_item").
 - Win = `object_given(coin, seller)` with `end_scene`.
 - Difficulty = `beginner`.
-- Hebrew register = "very simple, beginner-friendly."
+- Target-language register = "very simple, beginner-friendly."
+- Language: Hebrew by default, unless the curator hinted otherwise.
 
 Then return the JSON without further questions. The curator can iterate from there.

@@ -1,4 +1,12 @@
-import { DIFFICULTIES, type Difficulty, type SceneDefinition } from "../../types";
+import {
+  DIFFICULTIES,
+  LANGUAGES,
+  languageByCode,
+  type Difficulty,
+  type SceneDefinition,
+  type SceneLanguage,
+} from "../../types";
+import { dirOf } from "../../i18n";
 
 interface Props {
   scene: SceneDefinition;
@@ -17,8 +25,46 @@ export function SceneForm({ scene, onChange }: Props) {
         .filter(Boolean),
     });
 
+  const setLanguageByCode = (code: string) => {
+    const preset = languageByCode(code);
+    onChange({ language: preset });
+  };
+
+  const updateLanguageField = (patch: Partial<SceneLanguage>) =>
+    onChange({ language: { ...scene.language, ...patch } });
+
+  const dir = dirOf(scene);
+
   return (
     <div className="scene-form">
+      <div className="scene-form-row">
+        <label className="field">
+          <span className="field-label">Language (what the student speaks)</span>
+          <select
+            value={scene.language?.code ?? "he"}
+            onChange={(e) => setLanguageByCode(e.target.value)}
+          >
+            {LANGUAGES.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.name} ({l.code})
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span className="field-label">Model label (how the prompt names the language)</span>
+          <input
+            type="text"
+            value={scene.language?.label ?? ""}
+            onChange={(e) => updateLanguageField({ label: e.target.value })}
+            placeholder="e.g. Modern Hebrew, Biblical Hebrew, Rioplatense Spanish"
+          />
+          <p className="field-hint">
+            Separate from the UI name so you can target e.g. "Biblical Hebrew" without changing the student-facing "Hebrew" label.
+          </p>
+        </label>
+      </div>
+
       <label className="field">
         <span className="field-label">Difficulty (shown to students)</span>
         <select
@@ -36,13 +82,13 @@ export function SceneForm({ scene, onChange }: Props) {
       </label>
 
       <label className="field">
-        <span className="field-label">Hebrew objective</span>
+        <span className="field-label">{scene.language?.name ?? "Native"} objective</span>
         <input
           type="text"
-          dir="rtl"
-          value={scene.objective_he}
-          onChange={(e) => onChange({ objective_he: e.target.value })}
-          placeholder="המשימה של השחקן"
+          dir={dir}
+          value={scene.objective_local}
+          onChange={(e) => onChange({ objective_local: e.target.value })}
+          placeholder="The player's mission, in the target language"
         />
       </label>
       <label className="field">
@@ -91,7 +137,7 @@ export function SceneForm({ scene, onChange }: Props) {
             type="text"
             value={scene.scene.register}
             onChange={(e) => setSceneField("register", e.target.value)}
-            placeholder="Casual modern Hebrew. Slang okay."
+            placeholder="Casual, modern. Slang okay."
           />
         </label>
       </div>

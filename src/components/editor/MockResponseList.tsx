@@ -1,4 +1,5 @@
-import type { Concept, MockResponse, Mood, NPCEntity } from "../../types";
+import type { Concept, MockResponse, Mood, NPCEntity, SceneLanguage } from "../../types";
+import { dirOf } from "../../i18n";
 
 const MOODS: Mood[] = [
   "neutral",
@@ -12,21 +13,23 @@ const MOODS: Mood[] = [
 interface Props {
   npc: NPCEntity;
   concepts: Concept[];
+  language: SceneLanguage;
   onChange: (mocks: MockResponse[]) => void;
 }
 
 // Each mock entry is keyword-matched against the player's message; the first
 // matching `when` returns its canned reply. v2: mocks set
 // `recognized_concepts` instead of fact ids.
-export function MockResponseList({ npc, concepts, onChange }: Props) {
+export function MockResponseList({ npc, concepts, language, onChange }: Props) {
   const mocks = npc.mock_responses ?? [];
+  const dir = dirOf(language);
 
   const add = () =>
     onChange([
       ...mocks,
       {
         when: [],
-        reply_he: "",
+        reply_local: "",
         reply_en: "",
         mood: "neutral",
         trust_delta: 0,
@@ -104,17 +107,17 @@ export function MockResponseList({ npc, concepts, onChange }: Props) {
                       .filter(Boolean),
                   })
                 }
-                placeholder="לדוגמה: מפתח, סוד, hello"
+                placeholder="e.g. key, secret, hello"
               />
             </label>
 
             <label className="field">
-              <span className="field-label">Hebrew reply</span>
+              <span className="field-label">{language.name} reply</span>
               <textarea
                 rows={2}
-                dir="rtl"
-                value={m.reply_he}
-                onChange={(e) => updateAt(i, { reply_he: e.target.value })}
+                dir={dir}
+                value={m.reply_local}
+                onChange={(e) => updateAt(i, { reply_local: e.target.value })}
               />
             </label>
 

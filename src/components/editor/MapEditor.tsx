@@ -179,14 +179,14 @@ function draw(
     const obj = e as ObjectEntity;
     if (!obj.visible_to_player) continue;
     if (obj.initial_location.kind !== "tile") continue;
-    drawObject(ctx, obj.initial_location.pos.x, obj.initial_location.pos.y, obj.name_he);
+    drawObject(ctx, obj.initial_location.pos.x, obj.initial_location.pos.y, obj.name_local);
   }
 
   // NPCs.
   for (const e of scene.entities) {
     if (e.kind !== "npc") continue;
     const npc = e as NPCEntity;
-    drawNPC(ctx, npc.position.x, npc.position.y, npc.theme.primary, npc.name_he);
+    drawNPC(ctx, npc.position.x, npc.position.y, npc.theme.primary, npc.name_local);
   }
 
   if (hover) {

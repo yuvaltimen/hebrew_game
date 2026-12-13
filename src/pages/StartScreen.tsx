@@ -2,6 +2,7 @@ import { useEffect, useState, type ChangeEvent } from "react";
 import type { SceneDefinition } from "../types";
 import { createLevel, deleteLevel, updateLevel } from "../api/levels";
 import { validateScene } from "../scene/validate";
+import { dirOf } from "../i18n";
 
 const PLAYER_NAME_KEY = "playerName";
 
@@ -58,9 +59,9 @@ export function StartScreen({ levels, onPlay, onEdit, onNew, onRefresh }: Props)
   return (
     <div className="start-screen">
       <header className="start-header">
-        <h1>The Hebrew Game</h1>
+        <h1>The Language Game</h1>
         <p className="start-tagline">
-          Practice your ‏עברית in real world scenarios - online!
+          Practice a new language in real world scenarios — online!
         </p>
 
         <div className="player-name-row">
@@ -70,7 +71,7 @@ export function StartScreen({ levels, onPlay, onEdit, onNew, onRefresh }: Props)
               type="text"
               value={playerName}
               onChange={(e) => setPlayerName(e.target.value)}
-              placeholder="e.g. Yuval, מאיה, Class 7B - Avi"
+              placeholder="Your name here..."
             />
           </label>
         </div>
@@ -103,6 +104,7 @@ export function StartScreen({ levels, onPlay, onEdit, onNew, onRefresh }: Props)
           {levels.map((level) => {
             const npcCount = level.entities.filter((e) => e.kind === "npc").length;
             const entityCount = level.entities.length;
+            const dir = dirOf(level);
             return (
               <article key={level.id} className="level-card">
                 <div className="level-card-difficulty-row">
@@ -111,13 +113,16 @@ export function StartScreen({ levels, onPlay, onEdit, onNew, onRefresh }: Props)
                   >
                     {level.difficulty ?? "intermediate"}
                   </span>
+                  <span className="level-card-chip level-card-chip-lang">
+                    {level.language?.name ?? "—"}
+                  </span>
                 </div>
                 <header className="level-card-header">
-                  <h3 dir="rtl">{level.title_he}</h3>
+                  <h3 dir={dir}>{level.title_local}</h3>
                   <span className="level-card-en">{level.title_en}</span>
                 </header>
-                <p className="level-card-objective" dir="rtl">
-                  {level.objective_he}
+                <p className="level-card-objective" dir={dir}>
+                  {level.objective_local}
                 </p>
                 <p className="level-card-objective-en">{level.objective_en}</p>
                 <div className="level-card-meta">

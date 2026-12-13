@@ -1,14 +1,17 @@
-import type { Concept } from "../../types";
+import type { Concept, SceneLanguage } from "../../types";
+import { dirOf } from "../../i18n";
 
 interface Props {
   concepts: Concept[];
+  language: SceneLanguage;
   onChange: (next: Concept[]) => void;
 }
 
 // Curator-defined concepts the engine asks NPCs to recognize. Each concept
-// is { id, description } — the id is referenced by triggers and NPC
-// `watching_for` lists; the description is shown to the model.
-export function ConceptList({ concepts, onChange }: Props) {
+// is { id, description, display_local? } — the id is referenced by triggers
+// and NPC `watching_for` lists; the description is shown to the model;
+// display_local is shown to the student in their progress panel.
+export function ConceptList({ concepts, language, onChange }: Props) {
   const add = () => {
     let id = "concept";
     let i = 2;
@@ -24,6 +27,8 @@ export function ConceptList({ concepts, onChange }: Props) {
     if (!confirm(`Delete concept "${concepts[idx]?.id}"?`)) return;
     onChange(concepts.filter((_, i) => i !== idx));
   };
+
+  const dir = dirOf(language);
 
   return (
     <div className="concept-list">
@@ -62,16 +67,18 @@ export function ConceptList({ concepts, onChange }: Props) {
             />
           </label>
           <label className="field">
-            <span className="field-label">Hebrew display (shown to student in their progress panel)</span>
+            <span className="field-label">
+              {language.name} display (shown to student in their progress panel)
+            </span>
             <input
               type="text"
-              dir="rtl"
-              value={c.display_he ?? ""}
-              onChange={(e) => update(i, { display_he: e.target.value })}
-              placeholder="לדוגמה: תדר 142.8 מגה-הרץ, או: אמיר השתכנע שזה לא חבלה"
+              dir={dir}
+              value={c.display_local ?? ""}
+              onChange={(e) => update(i, { display_local: e.target.value })}
+              placeholder="The actual content, in the target language"
             />
             <p className="field-hint">
-              Short Hebrew rendition shown in the student's "Learned" / "Conveyed" panel. Should be the actual content (e.g. the secret, the frequency) — not a pedagogical description. If empty, students see the English description.
+              Short {language.name} rendition shown in the student's "Learned" / "Conveyed" panel. Should be the actual content (e.g. the secret, the frequency) — not a pedagogical description. If empty, students see the English description.
             </p>
           </label>
         </div>

@@ -1,5 +1,6 @@
 import type { SceneDefinition, SceneRuntimeState } from "../types";
 import { entityById, npcs as listNPCs } from "../engine/GameEngine";
+import { dirOf, t } from "../i18n";
 
 interface Props {
   level: SceneDefinition;
@@ -19,31 +20,35 @@ export function ProgressPanel({ level, state }: Props) {
     for (const c of npcState.recognized) conveyedConcepts.add(c);
   }
 
+  const dir = dirOf(level);
+
   return (
     <aside className="progress-panel">
       <section className="progress-objective">
-        <span className="progress-eyebrow">Objective</span>
-        <h2 dir="rtl">{level.objective_he}</h2>
+        <span className="progress-eyebrow">{t(level, "objective")}</span>
+        <h2 dir={dir}>{level.objective_local}</h2>
         <p className="progress-objective-en">{level.objective_en}</p>
       </section>
 
       {state.player_name && (
         <section className="progress-section">
-          <span className="progress-eyebrow">Player</span>
+          <span className="progress-eyebrow">{t(level, "player")}</span>
           <p className="progress-line">{state.player_name}</p>
         </section>
       )}
 
       <section className="progress-section">
-        <span className="progress-eyebrow">People</span>
+        <span className="progress-eyebrow">{t(level, "people")}</span>
         <ul className="progress-list">
           {npcs.map((npc) => {
             const met = state.npcs_met.includes(npc.id);
             return (
               <li key={npc.id} className={met ? "met" : "unmet"}>
                 <span className="dot" style={{ background: npc.theme.primary }} />
-                <span dir="rtl">{npc.name_he}</span>
-                <span className="muted">{met ? "spoken" : "not yet"}</span>
+                <span dir={dir}>{npc.name_local}</span>
+                <span className="muted">
+                  {met ? t(level, "spoken") : t(level, "not_yet")}
+                </span>
               </li>
             );
           })}
@@ -52,13 +57,13 @@ export function ProgressPanel({ level, state }: Props) {
 
       {state.player_inventory.length > 0 && (
         <section className="progress-section">
-          <span className="progress-eyebrow">Holding</span>
+          <span className="progress-eyebrow">{t(level, "holding")}</span>
           <ul className="progress-list">
             {state.player_inventory.map((id) => {
               const obj = entityById(level, id);
               return (
                 <li key={id}>
-                  <span dir="rtl">{obj?.name_he ?? id}</span>
+                  <span dir={dir}>{obj?.name_local ?? id}</span>
                   <span className="muted">{obj?.name_en ?? ""}</span>
                 </li>
               );
@@ -69,14 +74,14 @@ export function ProgressPanel({ level, state }: Props) {
 
       {state.learned_concepts.length > 0 && (
         <section className="progress-section">
-          <span className="progress-eyebrow">Learned</span>
+          <span className="progress-eyebrow">{t(level, "learned")}</span>
           <ul className="progress-list">
             {state.learned_concepts.map((id) => {
               const c = conceptsMap.get(id);
-              const text = c?.display_he ?? c?.description ?? id;
+              const text = c?.display_local ?? c?.description ?? id;
               return (
                 <li key={id} className="met">
-                  <span dir="rtl">★ {text}</span>
+                  <span dir={dir}>★ {text}</span>
                 </li>
               );
             })}
@@ -86,14 +91,14 @@ export function ProgressPanel({ level, state }: Props) {
 
       {conveyedConcepts.size > 0 && (
         <section className="progress-section">
-          <span className="progress-eyebrow">Conveyed</span>
+          <span className="progress-eyebrow">{t(level, "conveyed")}</span>
           <ul className="progress-list">
             {[...conveyedConcepts].map((id) => {
               const c = conceptsMap.get(id);
-              const text = c?.display_he ?? c?.description ?? id;
+              const text = c?.display_local ?? c?.description ?? id;
               return (
                 <li key={id} className="met">
-                  <span dir="rtl">✓ {text}</span>
+                  <span dir={dir}>✓ {text}</span>
                 </li>
               );
             })}
@@ -103,14 +108,14 @@ export function ProgressPanel({ level, state }: Props) {
 
       {state.fired_triggers.length > 0 && (
         <section className="progress-section">
-          <span className="progress-eyebrow">Bookmarks</span>
+          <span className="progress-eyebrow">{t(level, "bookmarks")}</span>
           <ul className="progress-list">
             {state.fired_triggers.map((id) => {
-              const t = level.triggers.find((tt) => tt.id === id);
-              const text = t?.description_he ?? t?.description ?? id;
+              const trig = level.triggers.find((tt) => tt.id === id);
+              const text = trig?.description_local ?? trig?.description ?? id;
               return (
                 <li key={id} className="met">
-                  <span dir="rtl">★ {text}</span>
+                  <span dir={dir}>★ {text}</span>
                 </li>
               );
             })}

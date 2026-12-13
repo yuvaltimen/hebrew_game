@@ -32,12 +32,12 @@ export async function handleChat(req: ChatRequest): Promise<NPCActionResponse> {
   if (!npc) throw new Error(`Unknown NPC: ${req.npcId}`);
 
   if (req.mock) {
-    return buildMockResponse(npc, req.message);
+    return buildMockResponse(npc, req.message, scene);
   }
 
   const systemText = buildSystemPrompt(scene, npc);
   const messages = buildMessages(req, scene, npc);
-  const schema = buildSchema(npc);
+  const schema = buildSchema(npc, scene);
 
   const response = await client.messages.create({
     model: "claude-opus-4-7",
@@ -73,7 +73,7 @@ export async function handleChat(req: ChatRequest): Promise<NPCActionResponse> {
   }
 
   return {
-    reply_he: String(parsed.reply_he ?? ""),
+    reply_local: String(parsed.reply_local ?? ""),
     reply_en: String(parsed.reply_en ?? ""),
     mood: MOODS.includes(parsed.mood as Mood)
       ? (parsed.mood as Mood)
@@ -104,7 +104,7 @@ function buildMessages(
       content:
         msg.role === "npc"
           ? JSON.stringify({
-              reply_he: msg.text,
+              reply_local: msg.text,
               reply_en: msg.translation ?? "",
               mood: msg.mood ?? "neutral",
               trust_delta: 0,
@@ -184,20 +184,20 @@ function describeVisibleObjects(
   return parts.join("; ");
 }
 
-function buildSchema(npc: NPCEntity) {
+function buildSchema(npc: NPCEntity, scene: SceneDefinition) {
   const watching = npc.watching_for;
   const canReveal = npc.can_reveal ?? [];
 
   return {
     type: "object",
     properties: {
-      reply_he: {
+      reply_local: {
         type: "string",
-        description: "Your response to the player, in modern Hebrew.",
+        description: `Your response to the player, in ${scene.language.label}.`,
       },
       reply_en: {
         type: "string",
-        description: "Faithful English translation of reply_he.",
+        description: "Faithful English translation of reply_local.",
       },
       mood: {
         type: "string",
@@ -224,11 +224,11 @@ function buildSchema(npc: NPCEntity) {
             ? { type: "string", enum: canReveal }
             : { type: "string" },
         description:
-          "Concept ids YOUR REPLY conveyed to the player this turn. Only list a concept if your reply_he genuinely contains the content described by it. Empty array if your reply didn't reveal anything from your `can_reveal` list.",
+          "Concept ids YOUR REPLY conveyed to the player this turn. Only list a concept if your reply_local genuinely contains the content described by it. Empty array if your reply didn't reveal anything from your `can_reveal` list.",
       },
     },
     required: [
-      "reply_he",
+      "reply_local",
       "reply_en",
       "mood",
       "trust_delta",

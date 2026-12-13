@@ -118,7 +118,7 @@ export function render(
     if (npc) {
       const nx = npc.position.x * TILE_SIZE + TILE_SIZE / 2;
       const ny = npc.position.y * TILE_SIZE + TILE_SIZE / 2;
-      drawPrompt(ctx, nx, ny - 36, "[SPACE] לדבר");
+      drawPrompt(ctx, nx, ny - 36, "[SPACE] talk");
     }
   }
   if (highlightedObjectId && !state.activeChat) {
@@ -192,7 +192,7 @@ function drawNPC(
   ctx.font = "bold 13px -apple-system, system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(npc.name_he, cx, cy + r + 14);
+  ctx.fillText(npc.name_local, cx, cy + r + 14);
 }
 
 function drawObject(
@@ -232,7 +232,7 @@ function drawObject(
   ctx.font = "10px -apple-system, system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(obj.name_he || obj.name_en, cx, cy + 18);
+  ctx.fillText(obj.name_local || obj.name_en, cx, cy + 18);
 }
 
 function drawPlayer(
