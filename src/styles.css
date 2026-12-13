@@ -1778,6 +1778,40 @@ body,
   font-variant-numeric: tabular-nums;
 }
 
+/* "Press B again" / "Press Esc again" confirm toast — appears for ~1.8s
+   after the first cancel-to-end press, giving the player a chance to confirm
+   or let it time out. Placed in the top third of the stage so it doesn't
+   collide with the Give button at the bottom. */
+.end-confirm-toast {
+  position: fixed;
+  top: 88px;
+  left: calc(50% - 170px);
+  transform: translateX(-50%);
+  z-index: 150;
+  background: rgba(20, 16, 12, 0.92);
+  color: var(--text);
+  border: 1px solid var(--accent-soft);
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+  animation: end-confirm-in 0.18s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+@keyframes end-confirm-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
 /* Give button (when chat is open and player holds an object) */
 .give-button {
   position: fixed;

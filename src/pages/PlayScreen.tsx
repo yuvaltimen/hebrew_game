@@ -132,6 +132,43 @@ function PlayInner({
     });
   }, []);
 
+  // Two-step safety for cancel-to-end-scene (B on the pad, Esc on keyboard).
+  // First press primes a confirm window; a second press inside the window
+  // actually ends. The `endConfirmUntil` state drives the inline toast so the
+  // first press doesn't feel like a dropped input.
+  const END_CONFIRM_MS = 1800;
+  const endPendingRef = useRef<number | null>(null);
+  const [endConfirmUntil, setEndConfirmUntil] = useState<number | null>(null);
+  const requestEndScene = useCallback(() => {
+    const now = Date.now();
+    const pending = endPendingRef.current;
+    if (pending !== null && now - pending < END_CONFIRM_MS) {
+      endPendingRef.current = null;
+      setEndConfirmUntil(null);
+      setState((s) => endSession(s));
+      setShowExport(true);
+    } else {
+      endPendingRef.current = now;
+      setEndConfirmUntil(now + END_CONFIRM_MS);
+    }
+  }, []);
+
+  // Auto-clear the confirm indicator when its window elapses.
+  useEffect(() => {
+    if (endConfirmUntil === null) return;
+    const remaining = endConfirmUntil - Date.now();
+    if (remaining <= 0) {
+      endPendingRef.current = null;
+      setEndConfirmUntil(null);
+      return;
+    }
+    const t = setTimeout(() => {
+      endPendingRef.current = null;
+      setEndConfirmUntil(null);
+    }, remaining);
+    return () => clearTimeout(t);
+  }, [endConfirmUntil]);
+
   const setClampedZoom = useCallback((z: number | ((prev: number) => number)) => {
     setZoom((prev) => {
       const next = typeof z === "function" ? z(prev) : z;
@@ -179,10 +216,7 @@ function PlayInner({
         {
           setState,
           setClampedZoom,
-          endAndExport: () => {
-            setState((s) => endSession(s));
-            setShowExport(true);
-          },
+          requestEndScene,
           onActive: () => markInput("gamepad"),
         },
       );
@@ -319,9 +353,8 @@ function PlayInner({
           setState(closeChat(cur));
           inputRef.current = { up: false, down: false, left: false, right: false };
         } else if (!showExport) {
-          // ESC outside chat ends the session and surfaces the export.
-          setState(endSession(cur));
-          setShowExport(true);
+          // Two-step safety: first Esc primes, second confirms.
+          requestEndScene();
         }
         e.preventDefault();
         return;
@@ -335,7 +368,7 @@ function PlayInner({
       window.removeEventListener("keydown", onDown);
       window.removeEventListener("keyup", onUp);
     };
-  }, [scene, showExport, setClampedZoom, markInput]);
+  }, [scene, showExport, setClampedZoom, markInput, requestEndScene]);
 
   const handleSend = useCallback(
     async (message: string) => {
@@ -527,6 +560,12 @@ function PlayInner({
         </button>
       )}
 
+      {endConfirmUntil !== null && !state.activeChat && state.status !== "ended" && (
+        <div className="end-confirm-toast" role="status">
+          Press {inputSource === "gamepad" ? "B" : "Esc"} again to end the scene
+        </div>
+      )}
+
       {state.status === "ended" && !showExport && (
         <WinScreen
           level={scene}
@@ -573,7 +612,7 @@ function pollGamepad(
   actions: {
     setState: React.Dispatch<React.SetStateAction<SceneRuntimeState>>;
     setClampedZoom: (z: number | ((prev: number) => number)) => void;
-    endAndExport: () => void;
+    requestEndScene: () => void;
     onActive: () => void;
   },
 ): void {
@@ -634,11 +673,11 @@ function pollGamepad(
   // shows the old position and the first press is silently dropped. Using
   // the updater guarantees we see the freshest committed state.
 
-  // B: cancel. Close chat if open, otherwise end-and-export.
+  // B: cancel. Close chat if open; outside chat, prime/confirm scene end.
   if (edge(m.B)) {
     actions.setState((s) => (s.activeChat ? closeChat(s) : s));
     if (!cur.activeChat && cur.status !== "ended") {
-      actions.endAndExport();
+      actions.requestEndScene();
     }
   }
 
