@@ -458,6 +458,33 @@ function validateNPC(
   if (!Array.isArray(npc.watching_for)) {
     errors.push(`NPC ${npc.id} \`watching_for\` must be an array.`);
   }
+  if (typeof npc.opener_local !== "string" || !npc.opener_local.trim()) {
+    errors.push(
+      `NPC ${npc.id} is missing \`opener_local\`. Every NPC must greet the player with a target-language line the first time they're spoken to — add one even for bystanders.`,
+    );
+  }
+  if (npc.opener_en !== undefined && typeof npc.opener_en !== "string") {
+    errors.push(`NPC ${npc.id} \`opener_en\` must be a string.`);
+  }
+  if (npc.opener_mood !== undefined && !VALID_MOODS.includes(npc.opener_mood)) {
+    errors.push(
+      `NPC ${npc.id} invalid \`opener_mood\` "${npc.opener_mood}". Must be one of: ${VALID_MOODS.join(", ")}.`,
+    );
+  }
+  if (npc.opener_reveals !== undefined) {
+    if (!Array.isArray(npc.opener_reveals)) {
+      errors.push(`NPC ${npc.id} \`opener_reveals\` must be an array.`);
+    } else {
+      const canReveal = new Set(npc.can_reveal ?? []);
+      for (const cid of npc.opener_reveals) {
+        if (!canReveal.has(cid)) {
+          errors.push(
+            `NPC ${npc.id} opener_reveals \`${cid}\` which is not in its can_reveal. Add \`${cid}\` to ${npc.id}.can_reveal or drop it from opener_reveals.`,
+          );
+        }
+      }
+    }
+  }
 }
 
 function validateObject(

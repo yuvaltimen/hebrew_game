@@ -36,8 +36,11 @@ export function buildExport(
 
   // Derive real per-reply usage from the event log — ground truth, not the
   // transient runtime flag. Each `npc_reply` event records whether that
-  // specific turn was mocked or LLM-driven.
-  const replyEvents = state.events.filter((e) => e.kind === "npc_reply");
+  // specific turn was mocked or LLM-driven. Openers are synthetic scene data
+  // (neither mock nor LLM) and are excluded from this determination.
+  const replyEvents = state.events.filter(
+    (e) => e.kind === "npc_reply" && e.data.opener !== true,
+  );
   const usedMock = replyEvents.some((e) => e.data.mock === true);
   const usedLLM = replyEvents.some((e) => e.data.mock === false);
 

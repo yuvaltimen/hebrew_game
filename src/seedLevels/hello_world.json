@@ -42,6 +42,9 @@
       "initial_trust": 3,
       "knows_about": ["key"],
       "watching_for": [],
+      "opener_local": "שלום! יש מפתח קטן על הרצפה שם — תוכל להביא לי אותו?",
+      "opener_en": "Hi! There's a little key on the floor over there — could you bring it to me?",
+      "opener_mood": "happy",
       "attributes": {
         "personality": "Cheerful tutorial guide. Smiles a lot. Patient with first-time players.",
         "appearance": "Older man in a faded red shirt, round glasses, warm wave.",

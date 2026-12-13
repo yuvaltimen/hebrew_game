@@ -168,7 +168,7 @@ function PlayInner({
       if (e.code === "Space" && !cur.activeChat && !isEditableTarget(e)) {
         const id = nearestInteractable(cur, scene);
         if (id) {
-          setState(openChat(cur, id));
+          setState(openChat(cur, scene, id));
           inputRef.current = { up: false, down: false, left: false, right: false };
           e.preventDefault();
           return;

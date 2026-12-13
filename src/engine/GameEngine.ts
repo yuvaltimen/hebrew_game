@@ -93,26 +93,97 @@ export function initialState(
 
 export function openChat(
   state: SceneRuntimeState,
+  scene: SceneDefinition,
   npcId: string,
 ): SceneRuntimeState {
   const justMet = !state.npcs_met.includes(npcId);
-  const events: SessionEvent[] = justMet
-    ? [
-        ...state.events,
-        {
-          turn: state.turn,
-          at: new Date().toISOString(),
-          kind: "npc_met",
-          data: { npc: npcId },
-        },
-      ]
-    : state.events;
-  return {
+  const npc = entityById<NPCEntity>(scene, npcId);
+  const chatIsEmpty = (state.chats[npcId]?.length ?? 0) === 0;
+  const shouldFireOpener =
+    chatIsEmpty && !!npc && typeof npc.opener_local === "string" && npc.opener_local.trim().length > 0;
+
+  let next: SceneRuntimeState = {
     ...state,
     activeChat: npcId,
     npcs_met: justMet ? [...state.npcs_met, npcId] : state.npcs_met,
-    events,
+    events: justMet
+      ? [
+          ...state.events,
+          {
+            turn: state.turn,
+            at: new Date().toISOString(),
+            kind: "npc_met",
+            data: { npc: npcId },
+          },
+        ]
+      : state.events,
   };
+
+  if (shouldFireOpener && npc) {
+    const openerMood = npc.opener_mood ?? npc.initial_mood;
+    const openerReveals = npc.opener_reveals ?? [];
+    const npcState = next.npcs[npcId];
+    const newRevealed = unique([...npcState.revealed, ...openerReveals]);
+    const freshReveals = openerReveals.filter(
+      (c) => !next.learned_concepts.includes(c),
+    );
+    const now = new Date().toISOString();
+
+    const openerEvent: SessionEvent = {
+      turn: next.turn,
+      at: now,
+      kind: "npc_reply",
+      data: {
+        from: npcId,
+        reply_local: npc.opener_local,
+        reply_en: npc.opener_en,
+        mood: openerMood,
+        trust_after: npcState.trust,
+        recognized_concepts: [],
+        revealed_concepts: openerReveals,
+        mock: true,
+        opener: true,
+      },
+    };
+
+    const revealEvents: SessionEvent[] = freshReveals.map((concept) => ({
+      turn: next.turn,
+      at: now,
+      kind: "concept_revealed",
+      data: { from: npcId, concept },
+    }));
+
+    next = {
+      ...next,
+      npcs: {
+        ...next.npcs,
+        [npcId]: { ...npcState, mood: openerMood, revealed: newRevealed },
+      },
+      learned_concepts: unique([...next.learned_concepts, ...openerReveals]),
+      chats: {
+        ...next.chats,
+        [npcId]: [
+          ...next.chats[npcId],
+          {
+            role: "npc",
+            text: npc.opener_local,
+            translation: npc.opener_en,
+            mood: openerMood,
+            recognized_concepts: [],
+            revealed_concepts: openerReveals,
+            trust_after: npcState.trust,
+          },
+        ],
+      },
+      events: [...next.events, openerEvent, ...revealEvents],
+    };
+
+    for (const concept of openerReveals) {
+      next = fireTriggersForRevealed(next, scene, npcId, concept);
+    }
+  }
+
+  return next;
 }
 
 export function closeChat(state: SceneRuntimeState): SceneRuntimeState {

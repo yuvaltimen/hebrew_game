@@ -181,6 +181,19 @@ export interface NPCEntity extends EntityBase {
   // Optional for backward compatibility; defaults to empty.
   can_reveal?: string[];
   mock_responses?: MockResponse[];
+
+  // What this NPC says the first time the player opens a chat with them.
+  // Fired by openChat() as a synthetic NPC message — no LLM call, no mock
+  // match. Required because a blank input box with no prompt is the biggest
+  // friction point in the game: the opener carries the directional hook
+  // (what this NPC wants, hints at, or is waiting for).
+  opener_local: string;
+  opener_en?: string;
+  opener_mood?: Mood;
+  // Rare: concept ids the opener itself reveals to the player. Must be a
+  // subset of can_reveal. Used for NPCs whose very first line delivers
+  // information (e.g. a recipient telegraphing what they're waiting for).
+  opener_reveals?: string[];
 }
 
 export interface ObjectEntity extends EntityBase {

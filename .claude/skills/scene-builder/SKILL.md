@@ -22,13 +22,16 @@ This skill is self-contained. You don't need to read any project files to use it
 2. **Identify the target language.** If the curator names it ("Spanish scene," "build me a Hebrew errand"), use that. If they don't, default to **Hebrew** — but say so in your clarifying question (see step 3) so they can redirect.
 3. **Ask at most 2 clarifying questions.** Only ask if a question is high-leverage — i.e., the answer materially changes the scene shape (e.g., difficulty target, win condition, or target language if genuinely ambiguous). Do not ask trivia. If you can guess sensibly, guess.
 4. **Draft the scene** by walking the schema in §3, filling each field with either curator-supplied content or pedagogically-sound defaults from §4.
-5. **Author mock responses for every NPC** in the target language, following §5b. This is non-negotiable — the curator must be able to test scene flow without burning LLM tokens.
-6. **Validate** against the checklist in §6.
-7. **Return the JSON** — pretty-printed, no commentary, ready to paste into the editor's "Import JSON" or directly into the database.
+5. **Author an `opener_local` for every NPC** in the target language, following §4.5c. This is non-negotiable — a missing opener is a validation error and leaves the player staring at a blank input box with no directional cue.
+6. **Author mock responses for every NPC** in the target language, following §5b. This is non-negotiable — the curator must be able to test scene flow without burning LLM tokens.
+7. **Validate** against the checklist in §6.
+8. **Return the JSON** — pretty-printed, no commentary, ready to paste into the editor's "Import JSON" or directly into the database.
 
 If the curator says "go ahead and decide," skip step 3 and proceed.
 
 **A scene without mock responses is incomplete.** Even if the curator didn't ask for them, include them — they're how the curator validates the level shape before any student touches it.
+
+**A scene without openers is broken.** NPCs must greet the player on first SPACE — `opener_local` is required on every NPC. See §4.5c.
 
 ---
 
@@ -36,7 +39,7 @@ If the curator says "go ahead and decide," skip step 3 and proceed.
 
 A scene is a small physical space (a tile grid) populated by **entities**. Entities are typed: `npc`, `object`, `location`, `relationship`, `event`, or `lore`. Each has open-ended `attributes` — curator-authored prose the model uses as character/world context. Attributes whose key starts with `_` are private to the owning entity (only visible in that entity's own system prompt). Public attributes are visible to other entities that "know about" the owner.
 
-The student walks around with WASD, presses SPACE near an NPC to talk in the scene's target language, and presses E to pick up objects. NPCs reply in the target language via a structured response that includes two symmetric concept fields: **`recognized_concepts`** for what the player conveyed *to* the NPC (intents the NPC `watching_for`), and **`revealed_concepts`** for what the NPC's reply conveyed *to the player* (drawn from the NPC's `can_reveal` list). When the right concept fires on the right NPC, a **trigger** fires — either as a "bookmark" the teacher sees in the export, or as an `end_scene` event. Concepts the player learned (revealed by any NPC) appear in the player's "Learned" panel mid-game and as a dedicated section in the export. The app does not grade — the teacher does.
+The student walks around with WASD, presses SPACE near an NPC, and the NPC **speaks first** — a required, pre-authored `opener_local` greeting that carries the directional hook (what this NPC wants / notices / is waiting for). The student then replies in the scene's target language. NPCs reply via a structured response with two symmetric concept fields: **`recognized_concepts`** for what the player conveyed *to* the NPC (intents the NPC `watching_for`), and **`revealed_concepts`** for what the NPC's reply conveyed *to the player* (drawn from the NPC's `can_reveal` list). When the right concept fires on the right NPC, a **trigger** fires — either as a "bookmark" the teacher sees in the export, or as an `end_scene` event. Concepts the player learned (revealed by any NPC) appear in the player's "Learned" panel mid-game and as a dedicated section in the export. The app does not grade — the teacher does.
 
 ---
 
@@ -118,6 +121,10 @@ interface NPCEntity {
   knows_about: string[];            // entity ids whose public attrs get injected into this NPC's prompt; empty = "everyone except itself"
   watching_for: string[];           // concept ids this NPC listens for in player input (player → NPC)
   can_reveal?: string[];            // concept ids this NPC may share in their replies (NPC → player). Optional; default empty.
+  opener_local: string;             // REQUIRED — what this NPC says the first time the player presses SPACE. See §4.5c.
+  opener_en?: string;               // Optional English gloss for the opener (teacher export + translation button).
+  opener_mood?: Mood;               // Optional; defaults to initial_mood.
+  opener_reveals?: string[];        // Optional + rare. Concept ids the opener itself delivers (must be ⊆ can_reveal).
   attributes: Record<string, string | string[]>;
   mock_responses?: MockResponse[];  // optional canned replies for designer/testing
 }
@@ -297,6 +304,42 @@ When the NPC's reply genuinely contains the content, the model marks `revealed_c
 - Recipient has it in `watching_for` (and a description like "the player has conveyed X to me").
 - Two triggers: a `concept_revealed` bookmark on Helper firing the moment they share, and a `concept_recognized` end_scene on Recipient firing when the player relays it. The teacher sees both events in the export — the moment the info was acquired AND the moment it was used.
 
+### 4.5c NPC openers — the player's directional cue (REQUIRED)
+
+**Every NPC must have a non-empty `opener_local`.** The engine fires it as a synthetic NPC message the first time the player opens a chat with them — no LLM call, no mock match, pure pre-authored scene data.
+
+**Why it's required.** Before openers, the player pressed SPACE and got a blank input box. They had to guess what to say in a language they're still learning. Openers flip the dynamic: the NPC speaks first and telegraphs what they want / notice / are waiting on. That single hook is the single highest-leverage UX lever for making a scene playable.
+
+**How to write one.**
+
+- **In-character.** It's the NPC's actual first line, not a narrator. No stage directions in prose form.
+- **Short.** 1–2 sentences in the target language. Longer openers read like exposition dumps and students stop reading.
+- **Carries the hook, scaled to the NPC's role.**
+  - `helper` / `warm` → open with a friendly invitation (`"Want a tip?"` phrasing) or a casual offer that hints at the help they can give.
+  - `secret_holder` → open guarded. Hint at the tension or the frame the player will have to engage, but **do not spoil the secret**. A good `secret_holder` opener is a question back at the player, or a cagey observation.
+  - `secret_recipient` → mention the thing they're waiting for or the state they're in. This is the single best place to make the win condition legible to the student without an English tutorial.
+  - `bystander` → a short friendly greeting that establishes atmosphere. Bystanders don't gate anything — their openers can be purely flavor.
+- **Adapted to disposition.** Warm = question. Reserved = polite short greeting. Suspicious = probing or guarded.
+- **Not the catch-all mock.** The catch-all handles "the player said something random". The opener handles "the player just walked up". They serve different moments and should read differently.
+- **Author `opener_en`.** English gloss for the teacher's export + the in-game translation toggle.
+- **`opener_mood` is optional.** Defaults to `initial_mood` — only set it if the opener's emotional register differs from the NPC's starting mood (e.g. a `reserved` NPC whose opener carries a flicker of `suspicious`).
+- **`opener_reveals` is rare.** Leave empty unless the NPC's very first line genuinely delivers content (and that content is in `can_reveal`). The common case: a `secret_recipient` whose opener reveals what they're waiting on — that's a legitimate reveal, since the player observably learned "they're expecting X".
+
+**Hebrew examples:**
+- `secret_holder` opener (reserved Rivka): `"שלום, אדוני. מה אתה מחפש?"` — polite, probing, doesn't spoil.
+- `helper` opener (warm Noa): `"היי! יכולה לעזור במשהו?"` — warm invitation, no spoiler.
+
+**Spanish examples:**
+- `secret_recipient` opener (reserved María): `"Ah, estaba esperando a alguien de la oficina. ¿Es usted?"` — makes the win state legible.
+- `helper` opener (jovial Carlos): `"¡Hola! ¿Primera vez aquí? Yo conozco a todo el mundo."` — telegraphs that he's a social hub to ask things of.
+
+**Pitfalls:**
+- ❌ Opener gives away the secret. (`"Yes, the frequency is 142.8!"` on first contact defeats the whole puzzle.)
+- ❌ Opener is "Hello." — technically satisfies the field, but you wasted the directional slot.
+- ❌ Opener is in English, or mixes languages. The whole point is target-language immersion.
+- ❌ Opener is identical to the greeting mock. These should feel different: the opener carries the hook; the greeting mock covers "the player typed hi".
+- ❌ Opener is 4+ sentences of exposition. Students skim.
+
 ### 4.6 The triangle of context: lore + event + relationship
 
 Every scene above beginner should include at least one of each:
@@ -379,11 +422,15 @@ If the curator *does* want a scene that intentionally mixes languages (a tourist
 
 **Shape:** 1 NPC + 1 object. Win = give object to NPC. No concepts needed (`object_given` trigger is enough). NPC explains the controls in-character in the target language.
 
+**Opener direction:** the single NPC's opener **is** the tutorial. State the ask plainly: point at the object, name it, say "bring it to me". Keep it to one or two short sentences so a first-time player isn't drowned.
+
 ### 5.2 Errand (beginner)
 
 **Use when:** the curator wants a short scene about a real-world task — buying bread, asking for directions, ordering coffee.
 
 **Shape:** 1 helper NPC + 0–1 bystander NPC + 1 object representing the transaction (coin, ticket, etc.). 1–2 concepts as bookmarks (e.g., "greeted_npc", "asked_for_X"). Win = give object to the helper. Generous concept descriptions.
+
+**Opener direction:** the helper opens in-role — a shopkeeper greets the customer and asks what they want. The bystander (if present) opens with atmospheric flavor that reinforces the setting, not the quest.
 
 ### 5.3 Messenger (intermediate)
 
@@ -391,11 +438,15 @@ If the curator *does* want a scene that intentionally mixes languages (a tourist
 
 **Shape:** Triangle (holder, recipient, helper). 1 shared concept (e.g., `the_secret`) appearing in **both** the holder's `can_reveal` AND the recipient's `watching_for`. Two triggers: a `concept_revealed` bookmark on the holder (fires when the player gets the info) and a `concept_recognized` end_scene on the recipient (fires when the player delivers it). Trust gate on the holder so the player has to engage the helper first. The teacher can see in the export both the moment the player learned the info and the moment they relayed it correctly.
 
+**Opener direction:** the three openers each do different work. **Helper** opens with a casual invitation that hints they know the social terrain ("new around here? I know everyone"). **Holder** opens guarded — hints at wariness without spoiling the secret. **Recipient** opens with a line that makes their waiting-state legible ("I was hoping someone would come about…") — often with `opener_reveals` listing what they're waiting to hear.
+
 ### 5.3b Information-broker (intermediate–advanced)
 
 **Use when:** the scene's whole loop is "go ask Helper X for the answer, then bring the answer to Recipient Y." Like the desert-radio scenario: the engineer knows the frequency, the comms officer needs to hear it.
 
 **Shape:** Helper NPC has the info in `can_reveal`. Recipient NPC has the info in `watching_for`. The Helper is `helper`/`warm` and shares freely once asked. The Recipient is `secret_recipient`/`reserved` and only acknowledges when the player conveys the actual content (not just "I talked to the helper"). Define an obstructionist NPC alongside (e.g., a suspicious supervisor) to add narrative friction without blocking the path.
+
+**Opener direction:** the Helper's opener should *signal* they know something technical without just handing it over ("You looking for someone with answers? I'm your person — ask away"). The Recipient's opener states the thing they need ("No one's told me the number yet — I can't act without it"), ideally with `opener_reveals` carrying a "waiting_for_X" concept. The obstructionist's opener should set friction (gatekeeping, suspicion) — not block, just push back.
 
 ### 5.4 Persuasion / debate (advanced)
 
@@ -403,11 +454,15 @@ If the curator *does* want a scene that intentionally mixes languages (a tourist
 
 **Shape:** 2–4 NPCs with conflicting positions. Each NPC has a private `_what_could_change_my_mind` attribute. One concept per NPC (e.g., `npc_X_reconsidering`). Each NPC's concept-recognized trigger ends the scene. High-bar concept descriptions.
 
+**Opener direction:** each NPC's opener should plant their *position* — the view the player will have to engage. Don't spoil `_what_could_change_my_mind`. The opener stakes the ground; the conversation finds the crack.
+
 ### 5.5 Social navigation (intermediate–advanced)
 
 **Use when:** the curator wants the player to navigate a social situation without a clean win condition — a wedding, a job interview, a family dinner without a specific argument.
 
 **Shape:** Multiple NPCs, multiple bookmark triggers, optional end_scene via player-driven exit. Use this sparingly — students prefer a clear goal. Pair with explicit success_criteria so the teacher knows what to look for.
+
+**Opener direction:** openers establish social texture — who's warm to the player, who's wary, who's distracted. Without a clear win condition, openers carry most of the "what do I do now?" weight.
 
 ---
 
@@ -473,6 +528,8 @@ Before returning the JSON, walk this list. Fix anything that fails.
 - [ ] Any "info handoff" path is wired symmetrically: the source NPC has the concept in `can_reveal`; the destination NPC has the same concept in `watching_for`.
 - [ ] No two NPCs share a `theme.primary`.
 - [ ] No attribute value exceeds ~500 characters. Long attributes degrade prompt quality; split them into multiple keys instead.
+- [ ] **Every NPC has a non-empty `opener_local`** in the scene's target language — 1–2 short sentences, in-character, telegraphs the hook, doesn't spoil the puzzle. (Validator errors on missing openers.)
+- [ ] If any NPC has `opener_reveals`, every entry is also in that NPC's `can_reveal`. (Schema enum constraint — otherwise the reveal is dropped.)
 - [ ] **Every NPC has `mock_responses` with at least four entries** (critical-path / help / greeting / catch-all). Bystanders may have three.
 - [ ] Every concept in any NPC's `watching_for` is reachable via that NPC's mocks (some entry sets `recognized_concepts` to it).
 - [ ] Every concept in any NPC's `can_reveal` is reachable via that NPC's mocks (some entry sets `revealed_concepts` to it).
@@ -534,6 +591,9 @@ A reasonable response (Hebrew is a sensible default here):
       "initial_trust": 1,
       "knows_about": ["noa", "shop_lore", "anonymity_policy_event"],
       "watching_for": ["genuine_gesture_acknowledged"],
+      "opener_local": "שלום, אדוני. מה אתה מחפש?",
+      "opener_en": "Hello, sir. What are you looking for?",
+      "opener_mood": "neutral",
       "attributes": {
         "personality": "Sixty-something. Has run this shop for thirty years. Polite but cautious — has been burned before by anonymous deliveries that turned out to be unkind.",
         "appearance": "Silver hair pinned back, glasses on a chain.",
@@ -586,6 +646,9 @@ A reasonable response (Hebrew is a sensible default here):
       "knows_about": ["rivka", "shop_lore"],
       "watching_for": [],
       "can_reveal": ["rivka_soft_spot_teachers"],
+      "opener_local": "היי! יכולה לעזור במשהו? אל תפחד לשאול — אני מכירה את רבקה מכל זווית.",
+      "opener_en": "Hi! Can I help with something? Don't be shy to ask — I know Rivka from every angle.",
+      "opener_mood": "happy",
       "attributes": {
         "personality": "Twenty-five, the owner's apprentice. Knows Rivka well and will gently nudge a polite customer in the right direction.",
         "appearance": "Long apron, hair in a messy bun.",
@@ -700,6 +763,7 @@ Notice the info handoff: Noa's `can_reveal` contains `rivka_soft_spot_teachers`;
 To build the same scene in Spanish, keep the entire structure and swap:
 - `"language": { "code": "es", "name": "Spanish", "label": "Latin American Spanish", "direction": "ltr" }`
 - `title_local`, `objective_local`, every `name_local`, every `reply_local`, every `display_local`, every `description_local` → Spanish.
+- Every `opener_local` and `opener_en` → Spanish / English. E.g. Carmen (the Rivka equivalent): `"opener_local": "Buenas tardes, señor. ¿En qué le puedo ayudar?"`, `"opener_en": "Good afternoon, sir. How can I help you?"`. Lucía (the Noa equivalent): `"opener_local": "¡Hola! ¿Busca algo en particular? No sea tímido, yo conozco a Carmen de pies a cabeza."`, `"opener_en": "Hi! Looking for something in particular? Don't be shy, I know Carmen inside and out."`.
 - NPC names: Rivka → maybe "Carmen"; Noa → "Lucía".
 - Keyword `when` lists: Hebrew terms replaced with Spanish equivalents (`"מורה"` → `"profesora"`, `"שלום"` → `"hola"`, `"תודה"` → `"gracias"`, etc.). Keep the English keywords too.
 - `scene.register` → "Conversational Latin American Spanish. The owner's register is slightly formal; the assistant is casual."
@@ -730,6 +794,11 @@ Everything else — triggers, concepts' English `description`, lore, relationshi
 - **Don't author mocks that bypass the puzzle.** A `secret_holder`'s critical-path mock should still feel like an earned moment — keyword-trigger on substantive language, not on "give me the secret" or "tell me everything." The mock simulates a believable player win, not an automatic one.
 - **Don't write mocks or concepts to handle the off-language case.** The engine's system prompt handles it; your job is just to author the normal scene.
 - **Don't carry over `_he` field names from older scenes.** The schema uses `_local` now. If a curator pastes a v2-legacy scene with `_he` suffixes, rewrite the keys.
+- **Don't ship an NPC without an `opener_local`.** The engine fires the opener on first SPACE — missing it is a validation error. Even bystanders need one (short atmospheric greeting is fine).
+- **Don't use the opener to spoil the puzzle.** A `secret_holder` whose opener blurts the secret kills the scene. Openers *telegraph tension*; the conversation *resolves it*.
+- **Don't make the opener 4+ sentences.** Students skim long openers. Two short sentences is the ceiling.
+- **Don't put `opener_reveals` on a `secret_holder`.** The whole point of a secret_holder is that the player has to earn the info. Reserve `opener_reveals` for `secret_recipient`-style NPCs whose waiting-state is itself observable information.
+- **Don't duplicate the greeting mock as the opener.** They serve different moments: opener = "I just walked up"; greeting mock = "I typed 'hi'". If they read identically you've wasted the directional slot.
 
 ---
 

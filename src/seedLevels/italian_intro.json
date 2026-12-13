@@ -59,6 +59,9 @@
       "initial_trust": 3,
       "knows_about": ["park_lore"],
       "watching_for": ["introduced_self_and_shared_fact"],
+      "opener_local": "Ciao! Che bella giornata, vero? Io sono Marco. E tu, come ti chiami?",
+      "opener_en": "Hi! Beautiful day, right? I'm Marco. And you, what's your name?",
+      "opener_mood": "happy",
       "attributes": {
         "personality": "Marco is 25 years old, outgoing, friendly, and curious. He enjoys meeting new people. He speaks slowly and uses simple Italian because he knows the player is a beginner.",
         "appearance": "Young man with brown hair, a green shirt, and a friendly smile.",

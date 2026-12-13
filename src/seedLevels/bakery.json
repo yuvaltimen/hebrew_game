@@ -43,6 +43,9 @@
       "initial_trust": 2,
       "knows_about": ["henri", "bakery_lore", "regulars_friendship", "euro_coin"],
       "watching_for": ["greeted_baker", "asked_for_bread"],
+      "opener_local": "Bonjour, mon petit ! Qu'est-ce que je peux vous donner aujourd'hui ?",
+      "opener_en": "Hello there! What can I get you today?",
+      "opener_mood": "happy",
       "attributes": {
         "personality": "Soft-spoken, friendly. Calls everyone « mon petit » or « ma petite ». Patient with halting French — he repeats himself slowly when needed.",
         "appearance": "Mid-fifties, white apron with flour streaks, kind eyes.",
@@ -64,6 +67,9 @@
       "initial_trust": 1,
       "knows_about": ["pierre", "bakery_lore", "regulars_friendship"],
       "watching_for": [],
+      "opener_local": "Ah, bonjour ! Un bon petit samedi, hein ? Le pain de Pierre, il est le meilleur du quartier.",
+      "opener_en": "Oh, hello there! Nice little Saturday, eh? Pierre's bread is the best in the neighborhood.",
+      "opener_mood": "happy",
       "attributes": {
         "personality": "Cheerful retiree who comes here every morning. Loves to talk weather and family. Doesn't know quest content — if asked about bread, redirects to Pierre.",
         "appearance": "Late seventies, worn leather sandals, holding a small cup of espresso.",

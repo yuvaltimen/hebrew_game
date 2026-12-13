@@ -123,7 +123,8 @@ function renderEvent(
       const npcId = String(ev.data.from ?? "");
       const npcLabel = npcs.get(npcId)?.name_en ?? npcId;
       const text = String(ev.data.reply_local ?? ev.data.reply_he ?? "");
-      return `> **${npcLabel}:** ${text}`;
+      const opener = ev.data.opener === true ? " _(opener)_" : "";
+      return `> **${npcLabel}${opener}:** ${text}`;
     }
     case "concept_revealed": {
       const npcId = String(ev.data.from ?? "");

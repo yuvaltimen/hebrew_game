@@ -11,6 +11,7 @@ import {
   type LocationEntity,
   type LoreEntity,
   type EventEntity,
+  type Mood,
   type NPCArchetype,
   type NPCDisposition,
   type NPCEntity,
@@ -163,6 +164,7 @@ function blankEntity(kind: EntityKind, id: string, entities: Entity[]): Entity {
         initial_trust: 0,
         knows_about: [],
         watching_for: [],
+        opener_local: "",
         attributes: baseAttrs,
       };
     case "object":
@@ -445,6 +447,8 @@ function NPCFields({
         </p>
       </label>
 
+      <OpenerFields npc={npc} language={language} onUpdate={onUpdate} />
+
       <label className="field">
         <span className="field-label">Knows about (entity ids — space-separated, leave empty for "everyone except itself")</span>
         <input
@@ -483,6 +487,110 @@ function NPCFields({
         />
       </details>
     </>
+  );
+}
+
+const MOODS: Mood[] = [
+  "neutral",
+  "happy",
+  "suspicious",
+  "annoyed",
+  "surprised",
+  "thinking",
+];
+
+function OpenerFields({
+  npc,
+  language,
+  onUpdate,
+}: {
+  npc: NPCEntity;
+  language: SceneLanguage;
+  onUpdate: (patch: Partial<Entity>) => void;
+}) {
+  const dir = dirOf(language);
+  const canReveal = npc.can_reveal ?? [];
+
+  const toggleReveal = (cid: string) => {
+    const curr = new Set(npc.opener_reveals ?? []);
+    if (curr.has(cid)) curr.delete(cid);
+    else curr.add(cid);
+    onUpdate({ opener_reveals: [...curr] } as Partial<Entity>);
+  };
+
+  return (
+    <div className="opener-section">
+      <div className="scene-form-row">
+        <label className="field">
+          <span className="field-label">Opener ({language.name}) — required</span>
+          <textarea
+            dir={dir}
+            rows={2}
+            value={npc.opener_local ?? ""}
+            onChange={(e) =>
+              onUpdate({ opener_local: e.target.value } as Partial<Entity>)
+            }
+            placeholder="What this NPC says the first time the player opens a chat with them. Carry the directional hook."
+          />
+        </label>
+        <label className="field">
+          <span className="field-label">Opener (English) — optional gloss</span>
+          <textarea
+            rows={2}
+            value={npc.opener_en ?? ""}
+            onChange={(e) =>
+              onUpdate({ opener_en: e.target.value } as Partial<Entity>)
+            }
+            placeholder="Translation for the teacher's export + show-translation button."
+          />
+        </label>
+      </div>
+      <p className="field-hint">
+        Fires once per NPC on the first SPACE press. No LLM call — it's static scene data. Short (1–2 sentences), in-character, telegraphs what this NPC wants/notices/is waiting for.
+      </p>
+
+      <div className="scene-form-row">
+        <label className="field">
+          <span className="field-label">Opener mood (defaults to initial_mood)</span>
+          <select
+            value={npc.opener_mood ?? ""}
+            onChange={(e) =>
+              onUpdate({
+                opener_mood: (e.target.value || undefined) as Mood | undefined,
+              } as Partial<Entity>)
+            }
+          >
+            <option value="">(use initial_mood: {npc.initial_mood})</option>
+            {MOODS.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {canReveal.length > 0 && (
+        <label className="field">
+          <span className="field-label">Opener reveals (subset of can_reveal) — rare</span>
+          <div className="opener-reveals-checks">
+            {canReveal.map((cid) => (
+              <label key={cid} className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={(npc.opener_reveals ?? []).includes(cid)}
+                  onChange={() => toggleReveal(cid)}
+                />
+                <code>{cid}</code>
+              </label>
+            ))}
+          </div>
+          <p className="field-hint">
+            Use only when the NPC's opener itself delivers content — e.g. a recipient telegraphing exactly what they're waiting on. Normally leave empty.
+          </p>
+        </label>
+      )}
+    </div>
   );
 }
 

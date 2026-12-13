@@ -143,6 +143,13 @@ function upgradeLegacyScene(raw: unknown): SceneDefinition | null {
           renameKey(m, "reply_he", "reply_local");
         }
       }
+      // Pre-opener rows: back-fill an empty opener_local so the row loads.
+      // The engine skips the opener when it's empty (legacy behavior:
+      // chat opens silently). The validator still enforces non-empty on
+      // save, so re-saving the scene from the editor will prompt a fix.
+      if (e.kind === "npc" && e.opener_local === undefined) {
+        e.opener_local = "";
+      }
     }
   }
 
@@ -249,6 +256,22 @@ function validate(scene: SceneDefinition): void {
       for (const oid of npc.knows_about) {
         if (!ids.has(oid)) {
           throw new Error(`NPC ${npc.id} knows_about unknown entity ${oid}`);
+        }
+      }
+      const opener = (npc as unknown as { opener_local?: unknown }).opener_local;
+      if (typeof opener !== "string" || !opener.trim()) {
+        throw new Error(
+          `NPC ${npc.id} missing opener_local (every NPC must greet the player on first contact)`,
+        );
+      }
+      if (npc.opener_reveals) {
+        const canReveal = new Set(npc.can_reveal ?? []);
+        for (const cid of npc.opener_reveals) {
+          if (!canReveal.has(cid)) {
+            throw new Error(
+              `NPC ${npc.id} opener_reveals ${cid} but ${cid} is not in ${npc.id}.can_reveal`,
+            );
+          }
         }
       }
     }
