@@ -16,9 +16,9 @@ import type {
   Trigger,
 } from "../src/types.js";
 import { DEFAULT_LANGUAGE } from "../src/types.js";
-import helloWorldSeed from "../src/seedLevels/hello_world.json" with { type: "json" };
-import bakerySeed from "../src/seedLevels/bakery.json" with { type: "json" };
-import shabbatDinnerSeed from "../src/seedLevels/shabbat_dinner.json" with { type: "json" };
+import hebrewKeySeed from "../src/seedLevels/hello_world.json" with { type: "json" };
+import frenchBakerySeed from "../src/seedLevels/bakery.json" with { type: "json" };
+import italianIntroSeed from "../src/seedLevels/italian_intro.json" with { type: "json" };
 import { getSupabase, isSupabaseConfigured } from "./supabase.js";
 
 const TABLE = "levels";
@@ -27,9 +27,9 @@ const TABLE = "levels";
 // Order chosen so the start screen lists them by difficulty: tutorial first,
 // beginner next, advanced political scene third, courtyard reference fourth.
 const SEEDS: SceneDefinition[] = [
-  helloWorldSeed as unknown as SceneDefinition,
-  bakerySeed as unknown as SceneDefinition,
-  shabbatDinnerSeed as unknown as SceneDefinition,
+  hebrewKeySeed as unknown as SceneDefinition,
+  frenchBakerySeed as unknown as SceneDefinition,
+  italianIntroSeed as unknown as SceneDefinition,
 ];
 
 export async function seedIfMissing(): Promise<void> {

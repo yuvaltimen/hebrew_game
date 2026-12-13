@@ -6,9 +6,11 @@ A reference for Claude (and any future agent) picking up work on this repo. Capt
 
 ## What this app is
 
-A browser-based **Hebrew language learning game** for teachers and students. The teacher authors a "scene" — a small 2D top-down world with NPCs, objects, and a goal. The student walks around with WASD, presses SPACE to talk to NPCs in Hebrew, and presses E to pick up objects. The session is exported as JSON + Markdown for the teacher to grade.
+A browser-based **language-learning game** for teachers and students. Each scene declares its own target language (Hebrew, Spanish, Italian, Arabic, French, Mandarin, …) and the engine adapts: NPC system prompts speak that language, the UI chrome flips LTR ↔ RTL, keyword matching uses locale-aware case-folding. The teacher authors a "scene" — a small 2D top-down world with NPCs, objects, and a goal. The student walks around with WASD, presses SPACE to talk to NPCs in the scene's target language, and presses E to pick up objects. The session is exported as JSON + Markdown for the teacher to grade.
 
-The app **does not grade**. Every answer is a free-form Hebrew conversation; the LLM tracks structured signals (concepts conveyed, concepts revealed, triggers fired) but the teacher reads the export and decides.
+The app **does not grade**. Every answer is a free-form target-language conversation; the LLM tracks structured signals (concepts conveyed, concepts revealed, triggers fired) but the teacher reads the export and decides.
+
+An **off-language guardrail** is baked into the NPC system prompt: if a player writes entirely in some *other* non-English language (say French in a Spanish scene), NPCs reply in-character with a short "I don't understand" *in the target language* and don't engage. English is tolerated as a learner's crutch. You don't author concepts/mocks/triggers for this — it's automatic.
 
 ---
 
@@ -31,14 +33,15 @@ The app **does not grade**. Every answer is a free-form Hebrew conversation; the
 
 ## The schema (v2) — `src/types.ts` is the source of truth
 
-A scene is a graph of typed entities. Every entity has open-ended `attributes` the curator fills in.
+A scene is a graph of typed entities. Every entity has open-ended `attributes` the curator fills in. Every target-language string lives in a `*_local` field; the matching `*_en` field is the English gloss for the teacher's export and the model's pedagogical nuance.
 
 ### Top-level
 
 ```ts
 SceneDefinition {
   id, version: 2, difficulty?
-  title_he, title_en, objective_he, objective_en, success_criteria[]
+  language: SceneLanguage            // REQUIRED — scene-bound target language
+  title_local, title_en, objective_local, objective_en, success_criteria[]
   scene: { setting_description, era, register, atmosphere }
   tiles: TileType[][]               // rectangular, walled perimeter
   spawn: { x, y }
@@ -46,13 +49,22 @@ SceneDefinition {
   concepts: Concept[]
   triggers: Trigger[]
 }
+
+SceneLanguage {
+  code: string        // ISO-639-ish ("he", "es", "it", "ar"…) — drives locale-aware lowercasing + i18n chrome
+  name: string        // UI-facing name shown to the curator and student ("Hebrew", "Spanish")
+  label: string       // Model-facing name used inside the NPC system prompt; may add register nuance ("Modern Hebrew", "Rioplatense Spanish")
+  direction: "ltr" | "rtl"   // flips direction of every target-language render
+}
 ```
+
+`src/types.ts` ships a `LANGUAGES[]` preset list and a `languageByCode()` lookup. `DEFAULT_LANGUAGE` is Hebrew for legacy reasons.
 
 ### Entities
 
 Six kinds, all sharing `{ id, kind, attributes }`:
-- **`npc`** — has `name_he/en`, `position`, `theme`, `archetype`, `disposition`, `initial_mood`, `initial_trust`, `knows_about[]`, `watching_for[]`, **`can_reveal[]?`** (concepts the NPC may share), and optional `mock_responses[]`.
-- **`object`** — has `name_he/en`, `initial_location` (`{ kind: "tile", pos } | { kind: "held_by", entity_id }`), `visible_to_player`.
+- **`npc`** — has `name_local/en`, `position`, `theme`, `archetype`, `disposition`, `initial_mood`, `initial_trust`, `knows_about[]`, `watching_for[]`, **`can_reveal[]?`** (concepts the NPC may share), and optional `mock_responses[]`.
+- **`object`** — has `name_local/en`, `initial_location` (`{ kind: "tile", pos } | { kind: "held_by", entity_id }`), `visible_to_player`.
 - **`location`** — named region with optional bounds.
 - **`relationship`** — link between two NPCs (`npc_a`, `npc_b` keys go in `attributes`).
 - **`event`** — something that happened *before* the scene (`when`, `who_was_involved`, `consequence` in attributes).
@@ -65,8 +77,8 @@ Six kinds, all sharing `{ id, kind, attributes }`:
 ```ts
 Concept {
   id
-  description       // English — fed to the model verbatim. Pedagogical nuance ("be generous in beginner scenes", "high bar for advanced").
-  display_he?       // Hebrew — shown to the STUDENT in the in-game progress panel. The actual content (e.g. "תדר 142.8 מגה-הרץ"), not a meta description.
+  description        // English — fed to the model verbatim. Pedagogical nuance ("be generous in beginner scenes", "high bar for advanced").
+  display_local?     // Target-language — shown to the STUDENT in the in-game progress panel. The actual content (e.g. "תדר 142.8 מגה-הרץ" / "la contraseña es 'girasol 1987'"), not a meta description.
 }
 ```
 
@@ -81,8 +93,8 @@ The same concept can appear in one NPC's `can_reveal` and another NPC's `watchin
 ```ts
 Trigger {
   id
-  description        // Teacher-facing English (export header).
-  description_he?    // Student-facing Hebrew (in-game bookmarks panel).
+  description         // Teacher-facing English (export header).
+  description_local?  // Student-facing target-language (in-game bookmarks panel).
   condition: { kind: "concept_recognized" | "concept_revealed" | "object_picked_up" | "object_given" | "npc_met"; ... }
   on_fire: ("bookmark" | "end_scene")[]
 }
@@ -90,7 +102,7 @@ Trigger {
 
 ### Mock responses (always-include)
 
-Every NPC ships with `mock_responses[]`. Each entry: keyword `when[]`, `reply_he`, optional `reply_en`, `mood`, `trust_delta`, `recognized_concepts[]`, `revealed_concepts[]`. Empty `when` = catch-all (put last). The matcher walks the array in order and returns the first match.
+Every NPC ships with `mock_responses[]`. Each entry: keyword `when[]`, `reply_local`, optional `reply_en`, `mood`, `trust_delta`, `recognized_concepts[]`, `revealed_concepts[]`. Empty `when` = catch-all (put last). The matcher walks the array in order and returns the first match, using **locale-aware** case-folding (`toLocaleLowerCase(language.code)` via `localeLower()` in `src/i18n.ts`) so Turkish `İ`, German `ß`, etc. behave.
 
 Mock mode is **the default** at session start. Players opt into the LLM with a confirm prompt (see "Mock mode" below).
 
@@ -114,7 +126,8 @@ education_ai/
 │   └── supabase.ts                 lazy client init
 │
 ├── src/
-│   ├── types.ts                    ★ schema source of truth (SceneDefinition v2)
+│   ├── types.ts                    ★ schema source of truth (SceneDefinition v2 + SceneLanguage + LANGUAGES[])
+│   ├── i18n.ts                     ★ tiny per-scene i18n layer: dirOf(), oppositeDir(), localeLower(), t() string tables (en/he/es/ar/fr)
 │   ├── App.tsx                     view router (start / play / edit)
 │   ├── main.tsx
 │   ├── styles.css                  all CSS lives here, ~1700 lines, organized in sections
@@ -135,9 +148,9 @@ education_ai/
 │   │       ├── MapEditor.tsx       tile painter + spawn/entity placement
 │   │       ├── EntityList.tsx      typed entity list with kind-specific forms
 │   │       ├── AttributeEditor.tsx open key-value editor with private (`_prefix`) detection
-│   │       ├── SceneForm.tsx       scene-level fields (objective, era, register, atmosphere, difficulty)
-│   │       ├── ConceptList.tsx     concept editor with description + display_he
-│   │       ├── TriggerList.tsx     trigger editor with condition kinds + description_he
+│   │       ├── SceneForm.tsx       scene-level fields (language picker, model label, difficulty, objectives, era, register, atmosphere)
+│   │       ├── ConceptList.tsx     concept editor with description + display_local
+│   │       ├── TriggerList.tsx     trigger editor with condition kinds + description_local
 │   │       └── MockResponseList.tsx per-NPC mock authoring
 │   │
 │   ├── engine/
@@ -157,12 +170,12 @@ education_ai/
 │   │   └── markdown.ts             chronological transcript (interleaved, not per-NPC)
 │   │
 │   └── seedLevels/
-│       ├── hello_world.json        beginner — give-key tutorial
-│       ├── bakery.json             beginner — multi-entity errand scene with lore + relationship + event
-│       └── shabbat_dinner.json     advanced — 4-NPC political debate
+│       ├── hello_world.json        beginner — Hebrew give-key tutorial
+│       ├── bakery.json             beginner — Hebrew multi-entity errand scene with lore + relationship + event
+│       └── italian_intro.json      beginner — Italian introductions (language-portability showcase)
 │
 ├── snippets/
-│   ├── desert_level_definition.json   user's working scene (info-broker pattern; demonstrates can_reveal)
+│   ├── desert_level_definition.json   LEGACY user scene still using the old `_he` suffixes (predates the language-agnostic rename); kept for reference, not loaded at runtime
 │   └── desert_run_export_05012026.md  past playthrough export
 │
 ├── .claude/
@@ -180,9 +193,9 @@ education_ai/
 
 ### Mock mode is the default
 
-`initialState` in `GameEngine.ts` sets `mock_mode_active: true`. Sessions begin with mock-only canned replies (instant, free, no LLM call). The toolbar shows a green **🧪 Mock mode** button. Clicking it triggers a `confirm()` dialog explaining the cost; if accepted, the toolbar flips to amber **🤖 LLM mode** and the chat banner switches Hebrew text to "מצב שיחה אמיתי". Going back to mock is unguarded.
+`initialState` in `GameEngine.ts` sets `mock_mode_active: true`. Sessions begin with mock-only canned replies (instant, free, no LLM call). The toolbar shows a green **🧪 Mock mode** button. Clicking it triggers a `confirm()` dialog explaining the cost; if accepted, the toolbar flips to amber **🤖 LLM mode** and the chat banner swaps the demo-mode string for the live-mode string in the scene's target language. Going back to mock is unguarded.
 
-The chat banner is always visible at the top of the chat panel — green for mock, amber for LLM, both `dir="rtl"`.
+The chat banner is always visible at the top of the chat panel — green for mock, amber for LLM. Direction and text are driven by `scene.language`: `dir={dirOf(scene)}` wraps the banner, and the actual string is pulled from the per-language table in `src/i18n.ts` (`mock_banner` / `llm_banner` keys). Languages without a translated chrome table fall back to English.
 
 ### Per-turn mock tracking
 
@@ -191,11 +204,13 @@ Each `npc_reply` event in `state.events` carries `data.mock: boolean`. The expor
 - "Mixed — some replies were canned (mock), others from the LLM"
 - "All replies came from the LLM"
 
-### Hebrew-first student UI
+### Target-language-first student UI
 
-The progress panel ("Learned", "Conveyed", "Bookmarks") uses `concept.display_he` and `trigger.description_he`. Falls back to the English `description` if missing — the validator emits a **warning** (non-blocking) for missing Hebrew displays.
+The progress panel ("Learned", "Conveyed", "Bookmarks") uses `concept.display_local` and `trigger.description_local` (rendered in the scene's target language, with `dir` driven by `scene.language.direction`). Falls back to the English `description` if missing — the validator emits a **warning** (non-blocking) for missing target-language displays, naming the scene's language in the message ("Students will see the English description in their progress panel; add a short {Spanish|Hebrew|…} rendition").
 
-The editor itself keeps side-by-side Hebrew + English inputs (curator workflow). The `description` (English) is what the model reads in its system prompt and what the teacher reads in the export.
+The editor keeps side-by-side native + English inputs (curator workflow). The native input's field label uses the scene's `language.name` ("Hebrew objective", "Spanish objective"), and the input gets `dir={dirOf(scene)}`. The `description` (English) is what the model reads in its system prompt and what the teacher reads in the export.
+
+The in-game chrome strings ("Learned", "Conveyed", "Bookmarks", button labels, empty states) also go through `t(scene, key)`. Translated tables exist for English, Hebrew, Spanish, Arabic, and French. For every other language the chrome falls back to English — the conversation itself still runs in the scene's language; only the UI labels are English.
 
 ### Concept recognition (player → NPC)
 
@@ -205,7 +220,11 @@ NPC's structured response includes `recognized_concepts: string[]`, enum-constra
 
 Symmetric: `revealed_concepts: string[]`, enum-constrained to `npc.can_reveal`. New reveals add to `state.learned_concepts` and emit a `concept_revealed` event. The "Learned" panel and the markdown transcript both show these. Triggers can fire on `concept_revealed`.
 
-This was added specifically to fix the desert scene problem: previously, when Lina shared "תדר 142.8 מגה-הרץ" the engine had no record. Now the curator adds the concept to her `can_reveal`, the model marks it, and the player sees "★ תדר 142.8 מגה-הרץ" in their Learned panel.
+This was added specifically to fix the desert scene problem: previously, when Lina shared "תדר 142.8 מגה-הרץ" the engine had no record. Now the curator adds the concept to her `can_reveal`, the model marks it, and the player sees "★ תדר 142.8 מגה-הרץ" (in a Hebrew scene) or "★ la contraseña es 'girasol 1987'" (in a Spanish scene) in their Learned panel.
+
+### Off-language guardrail
+
+The NPC system prompt (built in `server/personas.ts`) includes an instruction to reply with a short in-character "I don't understand" *in the scene's target language* if the player writes entirely in some other non-English language. English is tolerated as a learner's crutch; broken target-language is engaged normally. Curators do NOT author concepts, triggers, or mocks for this behavior — the LLM path handles it. (Mock mode is keyword-based and simply returns the catch-all entry, which is fine.)
 
 ### Tiles
 
@@ -234,10 +253,10 @@ The action menu UI exists (E to pick up, Give button when chatting). NL action p
 ## Editor specifics
 
 - **Tools tab** has the brush row (all 11 tile types, wraps via flex), spawn marker, and the **Map size** controls (width × height inputs, 6–50, applies on Enter/blur, clamps existing entities).
-- **Scene tab** has Difficulty dropdown, objectives (Hebrew + English), success criteria (one per line), and the scene framing block (setting, era, register, atmosphere).
+- **Scene tab** has the **Language** picker (preset list from `LANGUAGES[]`) + editable **Model label** field, Difficulty dropdown, objectives (native + English, the native input's label uses `scene.language.name`), success criteria (one per line), and the scene framing block (setting, era, register, atmosphere).
 - **Entities tab** has a kind filter and per-row expand-to-edit. Each entity has the open `AttributeEditor` (key-value rows; keys starting with `_` get a private badge). NPCs additionally have archetype/disposition/theme/position/`watching_for`/`can_reveal`/`mock_responses`. Objects additionally have `visible_to_player` and a "Move" button to set the tile location.
-- **Concepts tab** — id + English description (model + teacher) + `display_he` (student).
-- **Triggers tab** — id + English description + `description_he` + condition kind + condition fields + `on_fire` checkboxes. The condition-kind dropdown includes both `concept_recognized` and `concept_revealed`.
+- **Concepts tab** — id + English description (model + teacher) + `display_local` (student, rendered with the scene's direction).
+- **Triggers tab** — id + English description + `description_local` + condition kind + condition fields + `on_fire` checkboxes. The condition-kind dropdown includes both `concept_recognized` and `concept_revealed`.
 
 The editor right panel uses `padding: 24px 24px 32px` and `gap: 28px` between sections — earlier complaints about cramped fields are fixed.
 
@@ -248,9 +267,11 @@ The editor right panel uses `padding: 24px 24px 32px` and `gap: 28px` between se
 Shared between client (Import JSON modal, runtime checks) and conceptually mirrored on the server (`server/levels.ts` `validate()` is a separate strict throwing version). Returns `{ valid, errors[], warnings[] }`.
 
 Errors block the import. Warnings include:
-- Concept missing `display_he`
-- Trigger missing `description_he`
+- Concept missing `display_local`
+- Trigger missing `description_local`
 - No `end_scene` trigger anywhere ("scene has no automatic end")
+
+Errors include a missing `language` block, invalid `language.direction`, and the usual structural things (unknown concept/NPC ids, out-of-bounds positions, non-rectangular `tiles`, blocking-tile spawns, etc.).
 
 The validator catches the **most useful pedagogical error**: a `concept_recognized` trigger where the NPC isn't `watching_for` that concept, or a `concept_revealed` trigger where the NPC's `can_reveal` doesn't list it. The schema enum constrains the model, so these would never fire.
 
@@ -261,14 +282,16 @@ The validator catches the **most useful pedagogical error**: a `concept_recogniz
 `.claude/skills/scene-builder/SKILL.md` is a **self-contained** spec — anyone can paste the body of that file into any agent's system prompt and get a SceneDefinition out from a natural-language description.
 
 What the skill enforces:
+- **Target language is scene-bound.** The skill asks (or guesses, defaulting to Hebrew) the target language, and outputs a scene whose `language` block + all `*_local` fields speak that language.
 - Triangle pattern (helper + holder + recipient) for intermediate scenes; info-broker pattern with `can_reveal` for messenger-style; persuasion for advanced.
 - 1–2 NPCs (beginner) / 3 NPCs (intermediate) / 4–5 NPCs (advanced).
 - Map size 12×8 / 16×10 / 18×12 by difficulty.
 - Walled perimeter, NPCs on walkable tiles, NPCs ≥4 tiles apart.
-- **Mock responses for every NPC** (4+ entries: critical-path / help / greeting / catch-all).
-- **Hebrew `display_he` for every concept and `description_he` for every trigger** — non-empty, no English words.
+- **Mock responses for every NPC** (4+ entries: critical-path / help / greeting / catch-all). Keyword `when[]` lists must include **both** target-language terms AND English equivalents.
+- **Target-language `display_local` for every concept and `description_local` for every trigger** — non-empty, in the scene's target language, no mixed-language strings (`"asked for לחם"` is a bug).
 - Private `_prefix` attributes for vulnerabilities/secrets.
 - One concept per major NPC; high-bar descriptions for advanced; generous descriptions for beginner.
+- **Don't author for the off-language guardrail** — no `off_language_detected` concept, no French-in-Spanish-scene mocks.
 
 Invoke in Claude Code with `/scene-builder` followed by a description. From other agents, paste the body of the SKILL.md file as the system prompt.
 
@@ -311,11 +334,15 @@ The seed-on-boot **never overwrites**. Either delete the Supabase row first, or 
 
 ### Test a scene without API tokens
 
-Just play it. Mock mode is the default. The seed scenes all have full mock coverage. Switch to LLM only when you want to evaluate authentic Hebrew interaction.
+Just play it. Mock mode is the default. The seed scenes all have full mock coverage. Switch to LLM only when you want to evaluate authentic target-language interaction.
 
 ### Migrate v1 levels in Supabase
 
 `listLevels()` filters out non-v2 rows with a `console.warn`. To clean: `delete from public.levels where (data->>'version') is null` in Supabase.
+
+### Migrate `_he` scenes (pre-rename v2 rows)
+
+`listLevels()` also back-fills missing `language` on v2 rows that predate the rename (defaulting to Hebrew) — see `server/levels.ts`. Rows still carrying the old `_he` field suffixes (`title_he`, `objective_he`, `name_he`, `reply_he`, `display_he`, `description_he`) will fail validation. Either hand-edit the row in Supabase or reimport via the editor's Import JSON flow. The `snippets/desert_level_definition.json` file is a pre-rename example to migrate if you want it as a seed.
 
 ---
 
@@ -323,12 +350,13 @@ Just play it. Mock mode is the default. The seed scenes all have full mock cover
 
 These came up across multiple sessions; encode them.
 
-- **Hebrew-first for students.** Every player-facing string is Hebrew. English is allowed in tiny indicators ("Learned", "Conveyed") but never in body content.
+- **Target-language-first for students.** Every player-facing body string is in the scene's target language. UI chrome ("Learned", "Conveyed") is translated per language in `src/i18n.ts`; languages without a chrome table fall back to English. No mixed-language strings inside a single `*_local` field.
 - **No grading.** The app does not score language production. The teacher reads the export and grades. If you find yourself writing a "score" trigger or a vocabulary auto-grader, stop.
 - **Mock mode is the default.** LLM is opt-in with a confirm prompt. Default scenes ship with full mocks so students can play without burning tokens.
 - **Open attributes, not fixed schemas.** When a curator wants to add detail to an NPC (or any entity), they add an attribute key. Don't extend the schema — extend the prompt-injection logic if needed.
 - **`_prefix` attributes are private.** `_what_could_change_my_mind`, `_secret`, etc. — only the owning entity sees them. Public attributes appear in any other entity's prompt that `knows_about` this one.
-- **English `description` for the model, Hebrew `display_he` for the student.** Same for `description_he`. Don't mix languages.
+- **English `description` for the model, target-language `display_local` for the student.** Same for `description_local`. Don't mix languages inside a single field.
+- **One scene, one target language.** The `language` block defines what the student speaks for the entire scene. Multilingual scenes (e.g. a tourist speaking English to a shopkeeper) are expressed in the scene `register`, not by swapping languages mid-scene.
 - **Anthropic prompt caching is on the system prompt** with `cache_control: ephemeral`. Volatile state (turn-by-turn trust, recognized so far, inventory) goes in the user message. Don't make the system prompt depend on game state — you'll lose the cache.
 - **Don't add features for hypothetical future use.** Three near-duplicates is better than a premature abstraction.
 - **`server/personas.ts` is where game feel lives.** Edit the archetype/disposition rules to change conversational craft. Don't push behavior into individual scene files.
@@ -340,13 +368,15 @@ These came up across multiple sessions; encode them.
 - **Supabase is the only persistence.** The `level_definitions/` directory is vestigial — `server/levels.ts` no longer reads from it.
 - **Render's filesystem is ephemeral.** Don't write anything to disk expecting it to survive a restart.
 - **Seed-on-boot doesn't overwrite.** A new seed's content changes won't propagate to existing rows. Drop the row to re-seed.
-- **`can_reveal`, `display_he`, `description_he`, `difficulty` are optional** for backward compatibility. Older Supabase rows might lack them. The UI handles fallbacks; the validator emits warnings.
+- **`can_reveal`, `display_local`, `description_local`, `difficulty` are optional** for backward compatibility. Older Supabase rows might lack them. The UI handles fallbacks; the validator emits warnings.
+- **`language` is required on new scenes** but back-filled to Hebrew on v2 rows written before the language-agnostic rename — see the fallback in `server/levels.ts listLevels()`.
 - **`watching_for` and `can_reveal` are required arrays** on NPCs (can be empty `[]`). The schema enum binds the model — if you reference a concept in a trigger but the NPC doesn't list it in the relevant array, the trigger will never fire.
 - **NPCs block movement, chairs don't.** Putting an NPC on a wall/water/table tile makes them unreachable. Validator catches this.
 - **Designer Mode and `DESIGNER_TOKEN` were removed.** Mock mode is now public. Old setting-up-the-token instructions in `GUIDE.md` are stale.
-- **Some scenes in the wild may be v1.** `listLevels()` filters them out and warns; the editor would error if it tried to load one. If a curator complains a scene "disappeared", it's likely a v1 row.
-- **GAME.md / GUIDE.md / RESEARCH.md are stale.** They predate the v2 refactor. Trust `types.ts` and the `SKILL.md` over those docs.
-- **Two validators exist.** Server-side throws on first error (`server/levels.ts validate()`); client-side returns the full list (`src/scene/validate.ts validateScene()`). The client one is more permissive (only warns on missing Hebrew displays) — keep them in agreement on the **error** surface, just not the warnings.
+- **Some scenes in the wild may be v1** (or pre-rename v2 with `_he` suffixes). `listLevels()` filters v1 out and warns; the editor would error on either kind. If a curator complains a scene "disappeared", it's likely a legacy row.
+- **GAME.md / GUIDE.md / RESEARCH.md are stale.** They predate the v2 refactor and the language-agnostic rename. Trust `types.ts` and the `SKILL.md` over those docs.
+- **Two validators exist.** Server-side throws on first error (`server/levels.ts validate()`); client-side returns the full list (`src/scene/validate.ts validateScene()`). The client one is more permissive (only warns on missing `display_local` / `description_local`) — keep them in agreement on the **error** surface, just not the warnings.
+- **Locale-aware lowercasing matters.** Mock-response keyword matching goes through `localeLower(text, scene)` in `src/i18n.ts`, not plain `.toLowerCase()`. Turkish `İ` → `i`, German `ß` stays `ß`. If you add a new matcher, route it through this helper.
 
 ---
 
@@ -363,7 +393,10 @@ These came up across multiple sessions; encode them.
 | Add a new trigger condition kind | `src/types.ts` → `engine/GameEngine.ts fireTriggers*` → `editor/TriggerList.tsx` → `scene/validate.ts` → `server/levels.ts` |
 | Change the export format | `src/export/markdown.ts` and `src/export/json.ts` |
 | Update what the skill produces | `.claude/skills/scene-builder/SKILL.md` |
-| See a working scene with the latest features | `snippets/desert_level_definition.json` (info-broker pattern with `can_reveal`) |
+| Add / change UI chrome translations | `src/i18n.ts` (per-language string tables) |
+| Add a new target-language preset | `src/types.ts` `LANGUAGES[]` (and optionally a chrome table in `src/i18n.ts`) |
+| See a working non-Hebrew scene | `src/seedLevels/italian_intro.json` |
+| See a legacy `_he` scene to understand migration | `snippets/desert_level_definition.json` (NOT loaded at runtime) |
 
 ---
 
@@ -371,17 +404,19 @@ These came up across multiple sessions; encode them.
 
 These are recent additions worth knowing about — useful when an old comment or behavior surprises you.
 
-1. **Mock-as-default with safety prompt** — sessions start in mock mode; LLM requires `confirm()`. Export distinguishes mock-only / mixed / LLM-only.
-2. **Hebrew-first student UI** — `Concept.display_he`, `Trigger.description_he`. Student-facing UI is Hebrew-only; English `description` reserved for model + teacher export.
-3. **`revealed_concepts` / `can_reveal`** — symmetric to `recognized_concepts` / `watching_for`. Tracks NPC → player info flow. Adds "Learned" panel and `concept_revealed` triggers.
-4. **6 new tile types** — sand, sidewalk, street, table, chair, desk. Centralized `isBlockingTile()` helper.
-5. **Difficulty chips** — beginner/intermediate/advanced, color-coded on level cards.
-6. **Map size editable** in the editor (6–50 tiles each dim, clamps positions on shrink).
-7. **Import JSON modal** with full client-side validation (`src/scene/validate.ts`), file picker + paste textarea, conflict-replace flow.
-8. **Player-name capture** on start screen (persisted in localStorage), shown in export header and filename.
-9. **Layout-independent keyboard input** — uses `e.code` instead of `e.key`, so AZERTY/QWERTZ/Hebrew layouts all work.
-10. **Chronological export transcript** — single timeline with player/NPC alternation + interleaved object/trigger events, replacing per-NPC sections.
-11. **Translations stripped from exports** — JSON and Markdown are Hebrew-only for the conversation; English metadata stays.
+1. **Language-agnostic rename (commit `19a7409`)** — scenes carry a `language: SceneLanguage` block. All `_he` field suffixes renamed to `_local`: `title_local`, `objective_local`, `name_local`, `reply_local`, `display_local`, `description_local`. The engine flips direction, locale-lowercases mock keywords, and labels editor fields by `language.name`. `src/i18n.ts` added with per-language chrome tables (en/he/es/ar/fr) and locale helpers.
+2. **Italian intro seed added**, replacing the shabbat-dinner seed — demonstrates language portability.
+3. **Mock-as-default with safety prompt** — sessions start in mock mode; LLM requires `confirm()`. Export distinguishes mock-only / mixed / LLM-only.
+4. **Student UI is target-language-first** — `Concept.display_local`, `Trigger.description_local`. Student-facing body content is target-language; chrome labels are i18n'd. English `description` reserved for model + teacher export.
+5. **`revealed_concepts` / `can_reveal`** — symmetric to `recognized_concepts` / `watching_for`. Tracks NPC → player info flow. Adds "Learned" panel and `concept_revealed` triggers.
+6. **6 new tile types** — sand, sidewalk, street, table, chair, desk. Centralized `isBlockingTile()` helper.
+7. **Difficulty chips** — beginner/intermediate/advanced, color-coded on level cards.
+8. **Map size editable** in the editor (6–50 tiles each dim, clamps positions on shrink).
+9. **Import JSON modal** with full client-side validation (`src/scene/validate.ts`), file picker + paste textarea, conflict-replace flow.
+10. **Player-name capture** on start screen (persisted in localStorage), shown in export header and filename.
+11. **Layout-independent keyboard input** — uses `e.code` instead of `e.key`, so AZERTY/QWERTZ/Hebrew layouts all work.
+12. **Chronological export transcript** — single timeline with player/NPC alternation + interleaved object/trigger events, replacing per-NPC sections.
+13. **Translations stripped from exports** — JSON and Markdown keep only the target-language body of the conversation; English metadata stays.
 
 ---
 
