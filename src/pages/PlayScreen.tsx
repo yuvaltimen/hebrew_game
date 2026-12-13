@@ -265,24 +265,34 @@ function PlayInner({
         markInput("keyboard");
       }
 
-      if (e.code === "Space" && !cur.activeChat && !isEditableTarget(e)) {
-        const id = nearestInteractable(cur, scene);
-        if (id) {
-          setState(openChat(cur, scene, id));
+      // Both SPACE and E resolve their target inside the setState updater so
+      // we see the freshest committed state — not `cur`, which is one frame
+      // behind the player's actual position. Pressing on the exact frame you
+      // cross into range otherwise silently drops the input.
+      if (e.code === "Space" && !isEditableTarget(e)) {
+        setState((s) => {
+          if (s.activeChat || s.status === "ended") return s;
+          const id = nearestInteractable(s, scene);
+          if (!id) return s;
+          // Clearing the movement ref inside the updater is safe (refs aren't
+          // React state) and prevents the player from drifting after chat opens
+          // while an input is focused and keyup is swallowed.
           inputRef.current = { up: false, down: false, left: false, right: false };
-          e.preventDefault();
-          return;
-        }
+          return openChat(s, scene, id);
+        });
+        e.preventDefault();
+        return;
       }
 
-      // E — examine / pick up nearby object.
-      if (e.code === "KeyE" && !cur.activeChat && !isEditableTarget(e)) {
-        const oid = nearestGroundObject(cur, scene);
-        if (oid) {
-          setState(pickUpObject(cur, scene, oid));
-          e.preventDefault();
-          return;
-        }
+      if (e.code === "KeyE" && !isEditableTarget(e)) {
+        setState((s) => {
+          if (s.activeChat || s.status === "ended") return s;
+          const oid = nearestGroundObject(s, scene);
+          if (!oid) return s;
+          return pickUpObject(s, scene, oid);
+        });
+        e.preventDefault();
+        return;
       }
 
       // Zoom shortcuts. Only when not in chat and not typing in a field.
@@ -617,25 +627,39 @@ function pollGamepad(
 
   const m = buttonMap(profile);
 
+  // IMPORTANT: Action handlers that depend on the player's position (talk,
+  // pick up) resolve their target INSIDE the setState updater, not out here
+  // against `cur`. `cur` is one render behind the player's latest position —
+  // if you press A/Y on the exact frame you cross into range, `cur` still
+  // shows the old position and the first press is silently dropped. Using
+  // the updater guarantees we see the freshest committed state.
+
   // B: cancel. Close chat if open, otherwise end-and-export.
   if (edge(m.B)) {
-    if (cur.activeChat) {
-      actions.setState((s) => closeChat(s));
-    } else if (cur.status !== "ended") {
+    actions.setState((s) => (s.activeChat ? closeChat(s) : s));
+    if (!cur.activeChat && cur.status !== "ended") {
       actions.endAndExport();
     }
   }
 
   // A: confirm. Talk to nearest NPC when not in chat.
-  if (edge(m.A) && !cur.activeChat && cur.status !== "ended") {
-    const id = nearestInteractable(cur, scene);
-    if (id) actions.setState((s) => openChat(s, scene, id));
+  if (edge(m.A)) {
+    actions.setState((s) => {
+      if (s.activeChat || s.status === "ended") return s;
+      const id = nearestInteractable(s, scene);
+      if (!id) return s;
+      return openChat(s, scene, id);
+    });
   }
 
   // Y: pick up nearest ground object.
-  if (edge(m.Y) && !cur.activeChat && cur.status !== "ended") {
-    const oid = nearestGroundObject(cur, scene);
-    if (oid) actions.setState((s) => pickUpObject(s, scene, oid));
+  if (edge(m.Y)) {
+    actions.setState((s) => {
+      if (s.activeChat || s.status === "ended") return s;
+      const oid = nearestGroundObject(s, scene);
+      if (!oid) return s;
+      return pickUpObject(s, scene, oid);
+    });
   }
 
   // X: reset zoom to 100%.
@@ -643,8 +667,7 @@ function pollGamepad(
     actions.setClampedZoom(1);
   }
 
-  // Shoulders — these are positional on all profiles. L / ZL zoom out,
-  // R / ZR zoom in.
+  // Shoulders — positional on both profiles. L / ZL zoom out, R / ZR zoom in.
   if (edge(4) || edge(6)) {
     actions.setClampedZoom((z) => stepZoom(z, -1));
   }
