@@ -1,0 +1,447 @@
+{
+  "id": "the-cartographers-lost-relics",
+  "version": 2,
+  "language": {
+    "code": "en",
+    "name": "English",
+    "label": "Conversational English",
+    "direction": "ltr"
+  },
+  "difficulty": "intermediate",
+  "title_local": "The Cartographer's Lost Relics",
+  "title_en": "The Cartographer's Lost Relics",
+  "objective_local": "Explore the ancient maze, find the two lost relics, and bring them back to Elias.",
+  "objective_en": "Explore the ancient maze, find the two lost relics, and bring them back to Elias.",
+  "success_criteria": [
+    "The student understands Elias's story and explains the purpose of the expedition.",
+    "The student asks for or understands directions and navigates the maze.",
+    "The student discovers and collects both ancient relics.",
+    "The student returns both relics to Elias and communicates that the expedition is complete."
+  ],
+  "scene": {
+    "setting_description": "The Forgotten Gardens are an enormous ancient labyrinth hidden deep inside a mountain valley. Centuries ago, the gardens belonged to an extraordinary civilization known as the Astral Cartographers, who believed that the natural world was a living map of the stars. They built winding stone corridors around magnificent gardens, underground streams, abandoned observatories, and forgotten temples. Two sacred objects have been lost somewhere inside: the Star Compass and the Seed of Eternity. The player arrives at the overgrown entrance, where an elderly cartographer named Elias waits beside a ruined stone arch. The maze is beautiful but confusing, with towering trees, moss-covered walls, pools of turquoise water, golden flowers, and occasional traces of an ancient civilization. The two relics are located in distant sections of the labyrinth. The player must explore, remember landmarks, navigate branching paths, collect both relics, and return to Elias at the entrance. The experience should feel like an adventurous expedition rather than a conventional fetch quest. The maze is large, winding, and interconnected, with recognizable landmarks that reward exploration.",
+    "era": "An ancient civilization, thousands of years after its disappearance.",
+    "register": "Intermediate conversational English. Use natural everyday language, varied sentence structures, descriptive vocabulary, and occasional idiomatic expressions. NPCs should speak naturally, with moderate-length sentences. Use directional language, spatial prepositions, past-tense storytelling, questions, and descriptive expressions. Match the player's proficiency, gently simplifying explanations when necessary without becoming childish. Encourage the player to ask follow-up questions, describe landmarks, explain discoveries, and express uncertainty.",
+    "atmosphere": "Mysterious, adventurous, enchanting, and peaceful. The gardens should feel like a forgotten magical place slowly being reclaimed by nature. There is a sense of discovery and ancient history, with beautiful scenery and subtle hints that the maze was designed to protect something important. The experience should inspire curiosity rather than fear."
+  },
+  "tiles": [
+    ["wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall"],
+    ["wall","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","wall"],
+    ["wall","path","wall","wall","path","wall","path","wall","path","wall","path","wall","path","wall","path","wall","path","wall","path","wall","path","wall","path","wall","path","wall","path","wall","path","wall","wall"],
+    ["wall","path","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","path","wall"],
+    ["wall","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","wall","path","wall"],
+    ["wall","path","path","path","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","wall"],
+    ["wall","path","wall","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","path","wall"],
+    ["wall","path","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","path","wall"],
+    ["wall","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","wall","path","wall"],
+    ["wall","path","path","path","path","wall","path","path","path","path","path","wall","path","path","path","wall","path","path","path","path","path","wall","path","path","path","path","path","wall","path","path","wall"],
+    ["wall","path","wall","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","wall","wall","path","wall","wall","wall","wall","wall","path","wall","wall","path","wall"],
+    ["wall","path","path","path","path","path","path","wall","path","path","path","path","path","wall","path","path","path","path","path","wall","path","path","path","path","path","wall","path","path","path","path","wall"],
+    ["wall","wall","wall","wall","wall","wall","path","wall","path","wall","wall","wall","path","wall","wall","wall","wall","wall","path","wall","wall","wall","wall","wall","path","wall","wall","wall","wall","path","wall"],
+    ["wall","path","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","path","wall"],
+    ["wall","path","wall","wall","path","wall","wall","wall","path","wall","path","wall","wall","wall","path","wall","path","wall","wall","wall","path","wall","path","wall","wall","wall","path","wall","wall","path","wall"],
+    ["wall","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","wall"],
+    ["wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","wall"],
+    ["wall","path","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","path","wall"],
+    ["wall","path","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","wall","path","wall"],
+    ["wall","path","path","path","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","wall"],
+    ["wall","wall","wall","wall","path","wall","wall","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","path","wall"],
+    ["wall","path","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","path","wall"],
+    ["wall","path","wall","wall","wall","wall","path","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","wall","path","wall"],
+    ["wall","path","path","path","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","wall"],
+    ["wall","wall","wall","wall","path","wall","wall","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall"],
+    ["wall","path","path","path","path","wall","path","path","path","path","path","wall","path","path","path","path","path","wall","path","path","path","wall","path","path","path","path","path","wall","path","path","wall"],
+    ["wall","path","wall","wall","wall","wall","path","wall","wall","wall","path","wall","path","wall","wall","wall","path","wall","wall","wall","path","wall","wall","wall","wall","wall","path","wall","wall","path","wall"],
+    ["wall","path","path","path","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","wall","path","path","path","path","path","wall","path","path","path","path","wall"],
+    ["wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall","wall"]
+  ],
+  "spawn": {
+    "x": 1,
+    "y": 1
+  },
+  "entities": [
+    {
+      "kind": "npc",
+      "id": "elias",
+      "name_local": "Elias",
+      "name_en": "Elias",
+      "position": {
+        "x": 1,
+        "y": 1
+      },
+      "theme": {
+        "primary": "#c79545",
+        "accent": "#4a3618",
+        "skin": "#e8c39e"
+      },
+      "archetype": "secret_recipient",
+      "disposition": "warm",
+      "initial_mood": "thinking",
+      "initial_trust": 3,
+      "knows_about": [],
+      "watching_for": [
+        "both_relics_returned"
+      ],
+      "can_reveal": [
+        "the_cartographers_history",
+        "the_relics_purpose",
+        "the_first_expedition"
+      ],
+      "opener_local": "Ah, an explorer at last! I have waited years for someone brave enough to enter those gardens. Two ancient relics are still missing. Will you help me bring them home?",
+      "opener_en": "Ah, an explorer at last! I have waited years for someone brave enough to enter those gardens. Two ancient relics are still missing. Will you help me bring them home?",
+      "attributes": {
+        "role": "An elderly cartographer and the last known guardian of the Forgotten Gardens. He has spent decades studying the ruins and desperately wants to restore the ancient observatory.",
+        "personality": "Warm, curious, thoughtful, and occasionally dramatic. He loves telling stories but is careful not to overwhelm the player. He speaks like someone who has spent a lifetime exploring.",
+        "appearance": "An elderly man with silver hair, a weathered face, a long ochre coat, a leather map case, and a walking stick covered in tiny carved stars.",
+        "_personal_history": "Elias was once a young apprentice to the last cartographer who knew the gardens. He accompanied his mentor on an expedition many years ago. A sudden flood separated them, and Elias escaped with only a fragment of an old map. His mentor disappeared, and the two relics were never recovered.",
+        "_the_truth": "The relics are not treasures in the ordinary sense. Together, they activate an ancient mechanism that reveals a hidden celestial map. Elias believes the map contains the location of a forgotten sanctuary where his mentor may have left a final message.",
+        "_quest_verification": "The player's claim of success is not enough. The player must actually give Elias both the Star Compass and the Seed of Eternity. Only acknowledge completion when both objects have been physically returned. The player may return them in either order."
+      },
+      "mock_responses": [
+        {
+          "when": [
+            "star compass",
+            "compass",
+            "seed of eternity",
+            "seed",
+            "both relics",
+            "both objects",
+            "brought them back",
+            "returned them"
+          ],
+          "reply_local": "You found them both! After all these years, the relics have finally returned. I can hardly believe it. The gardens may reveal their greatest secret at last!",
+          "reply_en": "You found them both! After all these years, the relics have finally returned. I can hardly believe it. The gardens may reveal their greatest secret at last!",
+          "mood": "happy",
+          "trust_delta": 2,
+          "recognized_concepts": [
+            "both_relics_returned"
+          ]
+        },
+        {
+          "when": [
+            "history",
+            "cartographers",
+            "who built",
+            "who lived"
+          ],
+          "reply_local": "The Astral Cartographers built these gardens centuries ago. They believed that rivers, mountains, and trees reflected the movement of the stars.",
+          "reply_en": "The Astral Cartographers built these gardens centuries ago. They believed that rivers, mountains, and trees reflected the movement of the stars.",
+          "mood": "thinking",
+          "trust_delta": 1,
+          "revealed_concepts": [
+            "the_cartographers_history"
+          ]
+        },
+        {
+          "when": [
+            "why",
+            "purpose",
+            "what do they do",
+            "what are they for"
+          ],
+          "reply_local": "The Star Compass and the Seed of Eternity work together. One reveals the direction of the hidden stars, and the other awakens the ancient gardens.",
+          "reply_en": "The Star Compass and the Seed of Eternity work together. One reveals the direction of the hidden stars, and the other awakens the ancient gardens.",
+          "mood": "thinking",
+          "trust_delta": 1,
+          "revealed_concepts": [
+            "the_relics_purpose"
+          ]
+        },
+        {
+          "when": [
+            "mentor",
+            "apprentice",
+            "expedition",
+            "flood"
+          ],
+          "reply_local": "I was young when I entered the maze with my mentor. A terrible flood separated us. I escaped, but I never discovered what happened to him.",
+          "reply_en": "I was young when I entered the maze with my mentor. A terrible flood separated us. I escaped, but I never discovered what happened to him.",
+          "mood": "thinking",
+          "trust_delta": 1,
+          "revealed_concepts": [
+            "the_first_expedition"
+          ]
+        },
+        {
+          "when": [
+            "help",
+            "lost",
+            "where",
+            "directions"
+          ],
+          "reply_local": "Look carefully at your surroundings. The maze has several distinctive landmarks. The old stone arches and the sound of running water can help you find your way.",
+          "reply_en": "Look carefully at your surroundings. The maze has several distinctive landmarks. The old stone arches and the sound of running water can help you find your way.",
+          "mood": "happy"
+        },
+        {
+          "when": [
+            "hello",
+            "hi",
+            "good morning"
+          ],
+          "reply_local": "Hello again, explorer! Have you discovered anything interesting yet?",
+          "reply_en": "Hello again, explorer! Have you discovered anything interesting yet?",
+          "mood": "happy"
+        },
+        {
+          "when": [],
+          "reply_local": "There is much to discover here. Ask me about the ancient cartographers, the two relics, or my first expedition.",
+          "reply_en": "There is much to discover here. Ask me about the ancient cartographers, the two relics, or my first expedition.",
+          "mood": "thinking"
+        }
+      ]
+    },
+    {
+      "kind": "object",
+      "id": "star_compass",
+      "name_local": "Star Compass",
+      "name_en": "Star Compass",
+      "initial_location": {
+        "kind": "tile",
+        "pos": {
+          "x": 29,
+          "y": 3
+        }
+      },
+      "visible_to_player": true,
+      "attributes": {
+        "description": "An intricate golden compass with a circular glass face. Instead of ordinary directions, its needle points toward constellations. The surface is decorated with tiny stars and an inscription in an ancient language.",
+        "appearance": "A small golden disc resting on a carved stone pedestal in an abandoned observatory. Faint blue light moves beneath its glass.",
+        "lore": "The Star Compass was used by the Astral Cartographers to navigate places where ordinary maps failed. It can reveal invisible paths by responding to the positions of the stars.",
+        "interaction": "The player can collect this object and carry it back to Elias."
+      }
+    },
+    {
+      "kind": "object",
+      "id": "seed_of_eternity",
+      "name_local": "Seed of Eternity",
+      "name_en": "Seed of Eternity",
+      "initial_location": {
+        "kind": "tile",
+        "pos": {
+          "x": 1,
+          "y": 27
+        }
+      },
+      "visible_to_player": true,
+      "attributes": {
+        "description": "A luminous turquoise seed, slightly larger than an ordinary walnut. Delicate golden roots seem to move slowly beneath its translucent shell.",
+        "appearance": "A glowing seed suspended inside a glass sphere in an abandoned botanical sanctuary. Small flowers grow around its pedestal.",
+        "lore": "The Seed of Eternity was created to restore damaged ecosystems. According to legend, it can awaken even a garden that has been forgotten for a thousand years.",
+        "interaction": "The player can collect this object and carry it back to Elias."
+      }
+    },
+    {
+      "kind": "location",
+      "id": "forgotten_gardens",
+      "name_local": "Forgotten Gardens",
+      "name_en": "Forgotten Gardens",
+      "bounds": {
+        "x": 1,
+        "y": 1,
+        "w": 29,
+        "h": 27
+      },
+      "attributes": {
+        "description": "A sprawling maze of ancient garden paths, stone corridors, ruined courtyards, and natural wonders. It was designed to challenge visitors while protecting the civilization's most precious discoveries."
+      }
+    },
+    {
+      "kind": "location",
+      "id": "entrance_arch",
+      "name_local": "Entrance Arch",
+      "name_en": "Entrance Arch",
+      "bounds": {
+        "x": 1,
+        "y": 1,
+        "w": 5,
+        "h": 5
+      },
+      "attributes": {
+        "description": "A ruined stone arch covered in moss and climbing flowers. Elias waits here. Beyond it, several paths disappear into the maze."
+      }
+    },
+    {
+      "kind": "location",
+      "id": "astral_observatory",
+      "name_local": "Astral Observatory",
+      "name_en": "Astral Observatory",
+      "bounds": {
+        "x": 25,
+        "y": 1,
+        "w": 5,
+        "h": 5
+      },
+      "attributes": {
+        "description": "An abandoned astronomical pavilion. A broken dome reveals the sky above. Stone instruments and star charts lie scattered around a central pedestal where the Star Compass rests."
+      }
+    },
+    {
+      "kind": "location",
+      "id": "botanical_sanctuary",
+      "name_local": "Botanical Sanctuary",
+      "name_en": "Botanical Sanctuary",
+      "bounds": {
+        "x": 1,
+        "y": 24,
+        "w": 6,
+        "h": 5
+      },
+      "attributes": {
+        "description": "A hidden greenhouse deep in the southern garden. Its glass ceiling is cracked, but the sanctuary remains filled with strange flowers, luminous moss, and a gentle turquoise glow surrounding the Seed of Eternity."
+      }
+    },
+    {
+      "kind": "lore",
+      "id": "astral_cartographers",
+      "attributes": {
+        "description": "The Astral Cartographers were an ancient civilization of explorers, astronomers, botanists, and philosophers. They believed that the universe was interconnected and that every natural place had a corresponding position in the heavens. Rather than building ordinary cities, they created living gardens that served as observatories and scientific sanctuaries.",
+        "belief": "They believed that understanding the stars required understanding the earth. Their maps included rivers, plants, animal migrations, mountains, and celestial movements.",
+        "disappearance": "The civilization disappeared following a catastrophic flood that transformed the valley. Some historians believe they deliberately abandoned the gardens to protect a discovery from the outside world."
+      }
+    },
+    {
+      "kind": "lore",
+      "id": "the_two_relics",
+      "attributes": {
+        "description": "The Star Compass and Seed of Eternity were designed as two halves of a single mechanism. The compass identifies the celestial pattern, while the seed provides the living energy needed to reveal it.",
+        "legend": "When reunited beneath the observatory's open sky, the two objects reveal a map leading to a hidden sanctuary. The map is said to contain the final knowledge of the Astral Cartographers."
+      }
+    },
+    {
+      "kind": "event",
+      "id": "the_great_flood",
+      "attributes": {
+        "when": "Several decades before the player's arrival.",
+        "who_was_involved": "Elias and his former mentor, the last known guardian of the gardens.",
+        "consequence": "A sudden flood destroyed parts of the ancient maze, separated Elias from his mentor, and scattered the knowledge needed to restore the observatory. The two relics were left behind."
+      }
+    }
+  ],
+  "concepts": [
+    {
+      "id": "both_relics_returned",
+      "description": "The player has physically returned both the Star Compass and the Seed of Eternity to Elias. Recognize this only after both objects have actually been given to him, not when the player merely claims to have found them. The player may return the objects in either order. Accept natural English descriptions and imperfect grammar, but verify that the meaning is clear.",
+      "display_local": "Both ancient relics have been recovered."
+    },
+    {
+      "id": "the_cartographers_history",
+      "description": "Elias has explained that the Astral Cartographers were an ancient civilization who studied the relationship between nature and the stars.",
+      "display_local": "The Astral Cartographers studied nature and stars."
+    },
+    {
+      "id": "the_relics_purpose",
+      "description": "Elias has explained that the Star Compass and Seed of Eternity work together: the compass reveals celestial directions and the seed awakens the ancient gardens.",
+      "display_local": "The compass guides; the seed awakens."
+    },
+    {
+      "id": "the_first_expedition",
+      "description": "Elias has revealed that he once explored the maze with his mentor, was separated from him during a flood, and never learned what happened to him.",
+      "display_local": "Elias lost his mentor in the great flood."
+    }
+  ],
+  "triggers": [
+    {
+      "id": "found_star_compass",
+      "description": "The player picked up the Star Compass in the abandoned Astral Observatory.",
+      "description_local": "The Star Compass was discovered.",
+      "condition": {
+        "kind": "object_picked_up",
+        "object": "star_compass"
+      },
+      "on_fire": [
+        "bookmark"
+      ]
+    },
+    {
+      "id": "found_seed",
+      "description": "The player picked up the Seed of Eternity in the Botanical Sanctuary.",
+      "description_local": "The Seed of Eternity was discovered.",
+      "condition": {
+        "kind": "object_picked_up",
+        "object": "seed_of_eternity"
+      },
+      "on_fire": [
+        "bookmark"
+      ]
+    },
+    {
+      "id": "returned_compass",
+      "description": "The player physically gave the Star Compass to Elias.",
+      "description_local": "The compass returned to Elias.",
+      "condition": {
+        "kind": "object_given",
+        "object": "star_compass",
+        "to_npc": "elias"
+      },
+      "on_fire": [
+        "bookmark"
+      ]
+    },
+    {
+      "id": "returned_seed",
+      "description": "The player physically gave the Seed of Eternity to Elias.",
+      "description_local": "The ancient seed returned home.",
+      "condition": {
+        "kind": "object_given",
+        "object": "seed_of_eternity",
+        "to_npc": "elias"
+      },
+      "on_fire": [
+        "bookmark"
+      ]
+    },
+    {
+      "id": "completed_expedition",
+      "description": "The player has physically delivered both relics to Elias and communicates that the expedition is complete. Elias verifies that both objects have been returned before acknowledging the completion. This is the sole terminal condition.",
+      "description_local": "Both relics returned; the expedition is complete.",
+      "condition": {
+        "kind": "concept_recognized",
+        "npc": "elias",
+        "concept": "both_relics_returned"
+      },
+      "on_fire": [
+        "end_scene"
+      ]
+    },
+    {
+      "id": "learned_the_history",
+      "description": "Elias shares the history of the Astral Cartographers.",
+      "description_local": "The history of the ancient cartographers.",
+      "condition": {
+        "kind": "concept_revealed",
+        "npc": "elias",
+        "concept": "the_cartographers_history"
+      },
+      "on_fire": [
+        "bookmark"
+      ]
+    },
+    {
+      "id": "learned_the_relics_purpose",
+      "description": "Elias explains how the two relics work together.",
+      "description_local": "The secret purpose of the relics.",
+      "condition": {
+        "kind": "concept_revealed",
+        "npc": "elias",
+        "concept": "the_relics_purpose"
+      },
+      "on_fire": [
+        "bookmark"
+      ]
+    },
+    {
+      "id": "learned_about_the_mentor",
+      "description": "Elias shares the story of his first expedition and his missing mentor.",
+      "description_local": "Elias remembered his lost mentor.",
+      "condition": {
+        "kind": "concept_revealed",
+        "npc": "elias",
+        "concept": "the_first_expedition"
+      },
+      "on_fire": [
+        "bookmark"
+      ]
+    }
+  ]
+}

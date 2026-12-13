@@ -19,6 +19,7 @@ import { DEFAULT_LANGUAGE } from "../src/types.js";
 import hebrewKeySeed from "../src/seedLevels/hello_world.json" with { type: "json" };
 import frenchBakerySeed from "../src/seedLevels/bakery.json" with { type: "json" };
 import italianIntroSeed from "../src/seedLevels/italian_intro.json" with { type: "json" };
+import englishGameSeed from "../src/seedLevels/english_game.json" with { type: "json" };
 import { getSupabase, isSupabaseConfigured } from "./supabase.js";
 
 const TABLE = "levels";
@@ -30,6 +31,7 @@ const SEEDS: SceneDefinition[] = [
   hebrewKeySeed as unknown as SceneDefinition,
   frenchBakerySeed as unknown as SceneDefinition,
   italianIntroSeed as unknown as SceneDefinition,
+  englishGameSeed as unknown as SceneDefinition,
 ];
 
 export async function seedIfMissing(): Promise<void> {
