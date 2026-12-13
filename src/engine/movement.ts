@@ -3,7 +3,7 @@ import { TILE_SIZE, npcs, objects } from "./GameEngine";
 
 const PLAYER_RADIUS = 14;
 const NPC_RADIUS = 16;
-const PLAYER_SPEED = 180;
+const PLAYER_SPEED = 210;
 const INTERACTION_RANGE = TILE_SIZE * 1.4;
 
 export function tileAt(scene: SceneDefinition, x: number, y: number) {

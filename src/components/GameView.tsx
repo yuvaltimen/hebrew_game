@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { SceneDefinition, SceneRuntimeState } from "../types";
 import { TILE_SIZE } from "../engine/GameEngine";
-import { render } from "../engine/Renderer";
+import { render, type InputSource } from "../engine/Renderer";
 
 interface Props {
   level: SceneDefinition;
@@ -12,6 +12,7 @@ interface Props {
   minZoom: number;
   maxZoom: number;
   onZoomChange: (z: number) => void;
+  inputSource?: InputSource;
 }
 
 export function GameView({
@@ -23,12 +24,14 @@ export function GameView({
   minZoom,
   maxZoom,
   onZoomChange,
+  inputSource = "keyboard",
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const stateRef = useRef(state);
   const highlightRef = useRef(highlightedNpc);
   const objectHighlightRef = useRef(highlightedObject);
+  const inputSourceRef = useRef(inputSource);
   const targetZoomRef = useRef(zoom);
   const cameraRef = useRef<{
     x: number;
@@ -44,6 +47,7 @@ export function GameView({
   stateRef.current = state;
   highlightRef.current = highlightedNpc;
   objectHighlightRef.current = highlightedObject;
+  inputSourceRef.current = inputSource;
   targetZoomRef.current = zoom;
 
   const worldWidth = level.tiles[0].length * TILE_SIZE;
@@ -170,6 +174,7 @@ export function GameView({
           h: vh,
           zoom: z,
         },
+        inputSourceRef.current,
       );
       raf = requestAnimationFrame(frame);
     };

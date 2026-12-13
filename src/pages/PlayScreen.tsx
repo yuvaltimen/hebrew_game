@@ -93,6 +93,45 @@ function PlayInner({
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
 
+  // Which device the user most recently used, so the on-approach prompts
+  // can show the right button label (e.g. "[A] talk" vs "[SPACE] talk").
+  const [inputSource, setInputSource] = useState<"keyboard" | "gamepad">(
+    "keyboard",
+  );
+  const inputSourceRef = useRef(inputSource);
+  inputSourceRef.current = inputSource;
+  const markInput = useCallback((src: "keyboard" | "gamepad") => {
+    if (inputSourceRef.current !== src) {
+      inputSourceRef.current = src;
+      setInputSource(src);
+    }
+  }, []);
+
+  // Gamepad button profile. "standard" follows the Web spec (index 0 = south,
+  // 1 = east, 2 = west, 3 = north → on Switch, east=A so A=index 1). Some
+  // drivers report Switch pads with Nintendo-direct indexing (0=A, 1=B, 2=X,
+  // 3=Y), in which case the player needs to flip this to "nintendo".
+  const [gamepadProfile, setGamepadProfile] = useState<
+    "standard" | "nintendo"
+  >(() => {
+    if (typeof window === "undefined") return "standard";
+    const stored = window.localStorage.getItem("gamepadProfile");
+    return stored === "nintendo" ? "nintendo" : "standard";
+  });
+  const gamepadProfileRef = useRef(gamepadProfile);
+  gamepadProfileRef.current = gamepadProfile;
+  const toggleGamepadProfile = useCallback(() => {
+    setGamepadProfile((p) => {
+      const next = p === "standard" ? "nintendo" : "standard";
+      try {
+        window.localStorage.setItem("gamepadProfile", next);
+      } catch {
+        // localStorage unavailable (private mode etc.) — silently skip.
+      }
+      return next;
+    });
+  }, []);
+
   const setClampedZoom = useCallback((z: number | ((prev: number) => number)) => {
     setZoom((prev) => {
       const next = typeof z === "function" ? z(prev) : z;
@@ -109,8 +148,20 @@ function PlayInner({
     left: false,
     right: false,
   });
+  // Separate ref so keyboard and gamepad don't stomp on each other; the tick
+  // loop OR-merges them into the final movement input.
+  const padInputRef = useRef<MoveInput>({
+    up: false,
+    down: false,
+    left: false,
+    right: false,
+  });
+  // Previous frame's pressed-state per button for edge detection (fire on
+  // press, not every frame the button is held).
+  const prevPadButtonsRef = useRef<boolean[]>([]);
 
-  // Game loop — pauses while chat is open or session has ended.
+  // Game loop — pauses movement while chat is open or session has ended, but
+  // still polls the gamepad so B-to-close-chat works.
   useEffect(() => {
     let raf = 0;
     let last = performance.now();
@@ -118,11 +169,35 @@ function PlayInner({
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const cur = stateRef.current;
+
+      pollGamepad(
+        cur,
+        scene,
+        padInputRef,
+        prevPadButtonsRef,
+        gamepadProfileRef.current,
+        {
+          setState,
+          setClampedZoom,
+          endAndExport: () => {
+            setState((s) => endSession(s));
+            setShowExport(true);
+          },
+          onActive: () => markInput("gamepad"),
+        },
+      );
+
       if (cur.activeChat || cur.status === "ended") {
         raf = requestAnimationFrame(tick);
         return;
       }
-      const next = moveStep(cur, scene, inputRef.current, dt);
+      const merged: MoveInput = {
+        up: inputRef.current.up || padInputRef.current.up,
+        down: inputRef.current.down || padInputRef.current.down,
+        left: inputRef.current.left || padInputRef.current.left,
+        right: inputRef.current.right || padInputRef.current.right,
+      };
+      const next = moveStep(cur, scene, merged, dt);
       if (next !== cur) {
         setState(next);
         setHighlightedNpc(nearestInteractable(next, scene));
@@ -137,7 +212,7 @@ function PlayInner({
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [scene]);
+  }, [scene, setClampedZoom, markInput]);
 
   // Auto-show export screen once session ends (e.g. via end_scene trigger).
   useEffect(() => {
@@ -173,8 +248,22 @@ function PlayInner({
       e.preventDefault();
     };
 
+    // Any keyboard code that controls the game. Matches the action keys
+     // handled below plus movement keys handled by setKey.
+    const GAME_KEYS = new Set([
+      "KeyW", "KeyA", "KeyS", "KeyD",
+      "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
+      "Space", "KeyE",
+      "Equal", "NumpadAdd", "Minus", "NumpadSubtract",
+      "Digit0", "Numpad0", "Escape",
+    ]);
+
     const onDown = (e: KeyboardEvent) => {
       const cur = stateRef.current;
+
+      if (GAME_KEYS.has(e.code) && !isEditableTarget(e)) {
+        markInput("keyboard");
+      }
 
       if (e.code === "Space" && !cur.activeChat && !isEditableTarget(e)) {
         const id = nearestInteractable(cur, scene);
@@ -236,7 +325,7 @@ function PlayInner({
       window.removeEventListener("keydown", onDown);
       window.removeEventListener("keyup", onUp);
     };
-  }, [scene, showExport, setClampedZoom]);
+  }, [scene, showExport, setClampedZoom, markInput]);
 
   const handleSend = useCallback(
     async (message: string) => {
@@ -363,6 +452,26 @@ function PlayInner({
             stops={GAME_ZOOM_STOPS}
             className="play-zoom"
           />
+          {inputSource === "gamepad" && (
+            <button
+              type="button"
+              className="pad-profile-toggle"
+              onClick={toggleGamepadProfile}
+              title={
+                gamepadProfile === "nintendo"
+                  ? "Controller button layout: Nintendo (A/B reported as 0/1). Click to switch to Standard mapping if A and B feel swapped."
+                  : "Controller button layout: Standard (A on east/right, B on south/bottom). Click to switch to Nintendo mapping if A and B feel swapped."
+              }
+              aria-label="Toggle gamepad button layout"
+            >
+              <span className="pad-profile-icon" aria-hidden>
+                🎮
+              </span>
+              <span className="pad-profile-label">
+                {gamepadProfile === "nintendo" ? "Nintendo" : "Standard"}
+              </span>
+            </button>
+          )}
           <button type="button" className="btn-ghost" onClick={handleEndSession}>
             End & Export
           </button>
@@ -378,6 +487,7 @@ function PlayInner({
             minZoom={GAME_MIN_ZOOM}
             maxZoom={GAME_MAX_ZOOM}
             onZoomChange={setClampedZoom}
+            inputSource={inputSource}
           />
         </div>
       </div>
@@ -421,6 +531,129 @@ function PlayInner({
 const GAME_ZOOM_STOPS = [0.5, 0.75, 1, 1.5, 2];
 const GAME_MIN_ZOOM = GAME_ZOOM_STOPS[0];
 const GAME_MAX_ZOOM = GAME_ZOOM_STOPS[GAME_ZOOM_STOPS.length - 1];
+const GAMEPAD_DEADZONE = 0.22;
+
+// Standard-mapping gamepad polling (Switch Pro, Xbox, PS, etc.). The Gamepad
+// API doesn't fire events for button state — you have to poll, so this runs
+// once per animation frame from the game loop.
+//
+// Button indices are the Web spec "standard" layout. On a Switch Pro the
+// physical labels line up: button 0 = B (bottom = cancel), 1 = A (right =
+// confirm), 2 = Y (left), 3 = X (top).
+// Map semantic action buttons to raw Gamepad API indices for each profile.
+// Labels ("A", "B", "X", "Y") always refer to the physical Switch letters the
+// player sees; only the index they're reported at changes.
+function buttonMap(
+  profile: "standard" | "nintendo",
+): { A: number; B: number; X: number; Y: number } {
+  if (profile === "nintendo") {
+    return { A: 0, B: 1, X: 2, Y: 3 };
+  }
+  // Web spec "standard" mapping: 0=south, 1=east, 2=west, 3=north.
+  // On a Switch Pro the east button is A and the bottom is B.
+  return { A: 1, B: 0, X: 3, Y: 2 };
+}
+
+function pollGamepad(
+  cur: SceneRuntimeState,
+  scene: SceneDefinition,
+  padInputRef: React.MutableRefObject<MoveInput>,
+  prevButtonsRef: React.MutableRefObject<boolean[]>,
+  profile: "standard" | "nintendo",
+  actions: {
+    setState: React.Dispatch<React.SetStateAction<SceneRuntimeState>>;
+    setClampedZoom: (z: number | ((prev: number) => number)) => void;
+    endAndExport: () => void;
+    onActive: () => void;
+  },
+): void {
+  const getPads = navigator.getGamepads?.bind(navigator);
+  if (!getPads) return;
+  const pads = getPads();
+  let pad: Gamepad | null = null;
+  for (const p of pads) {
+    if (p && p.connected) {
+      pad = p;
+      break;
+    }
+  }
+  if (!pad) {
+    padInputRef.current = { up: false, down: false, left: false, right: false };
+    prevButtonsRef.current = [];
+    return;
+  }
+
+  const lx = Math.abs(pad.axes[0] ?? 0) > GAMEPAD_DEADZONE ? pad.axes[0] : 0;
+  const ly = Math.abs(pad.axes[1] ?? 0) > GAMEPAD_DEADZONE ? pad.axes[1] : 0;
+  const dUp = !!pad.buttons[12]?.pressed;
+  const dDown = !!pad.buttons[13]?.pressed;
+  const dLeft = !!pad.buttons[14]?.pressed;
+  const dRight = !!pad.buttons[15]?.pressed;
+
+  // Movement: disabled during chat so the stick doesn't keep walking the
+  // player off-screen while the user is typing.
+  if (cur.activeChat || cur.status === "ended") {
+    padInputRef.current = { up: false, down: false, left: false, right: false };
+  } else {
+    padInputRef.current = {
+      up: ly < 0 || dUp,
+      down: ly > 0 || dDown,
+      left: lx < 0 || dLeft,
+      right: lx > 0 || dRight,
+    };
+  }
+
+  // Edge-detected discrete actions.
+  const btns = pad.buttons.map((b) => b.pressed);
+  const prev = prevButtonsRef.current;
+  const edge = (i: number) => !!btns[i] && !prev[i];
+
+  // Mark the gamepad as the active input whenever the user actually does
+  // something with it — stick past deadzone, d-pad, or any button.
+  const padActive =
+    lx !== 0 || ly !== 0 || dUp || dDown || dLeft || dRight ||
+    btns.some((b) => b);
+  if (padActive) actions.onActive();
+
+  const m = buttonMap(profile);
+
+  // B: cancel. Close chat if open, otherwise end-and-export.
+  if (edge(m.B)) {
+    if (cur.activeChat) {
+      actions.setState((s) => closeChat(s));
+    } else if (cur.status !== "ended") {
+      actions.endAndExport();
+    }
+  }
+
+  // A: confirm. Talk to nearest NPC when not in chat.
+  if (edge(m.A) && !cur.activeChat && cur.status !== "ended") {
+    const id = nearestInteractable(cur, scene);
+    if (id) actions.setState((s) => openChat(s, scene, id));
+  }
+
+  // Y: pick up nearest ground object.
+  if (edge(m.Y) && !cur.activeChat && cur.status !== "ended") {
+    const oid = nearestGroundObject(cur, scene);
+    if (oid) actions.setState((s) => pickUpObject(s, scene, oid));
+  }
+
+  // X: reset zoom to 100%.
+  if (edge(m.X)) {
+    actions.setClampedZoom(1);
+  }
+
+  // Shoulders — these are positional on all profiles. L / ZL zoom out,
+  // R / ZR zoom in.
+  if (edge(4) || edge(6)) {
+    actions.setClampedZoom((z) => stepZoom(z, -1));
+  }
+  if (edge(5) || edge(7)) {
+    actions.setClampedZoom((z) => stepZoom(z, 1));
+  }
+
+  prevButtonsRef.current = btns;
+}
 
 function stepZoom(current: number, dir: 1 | -1): number {
   // Snap to the nearest stop, then step to the next.
