@@ -1,0 +1,33 @@
+# Local test harness for the Lambda container image.
+#
+# The Lambda Web Adapter extension is dormant unless AWS_LAMBDA_RUNTIME_API is
+# set, so this runs the Express server directly on PORT (8080) — the exact
+# image that ships to Lambda, just without the adapter in the loop.
+#
+# Usage:
+#   docker compose up --build    # rebuild + run, exposes http://localhost:8080
+#   docker compose up            # run (uses cached image)
+#   docker compose down
+#
+# Requires a .env file in the repo root with ANTHROPIC_API_KEY, SUPABASE_URL,
+# and SUPABASE_SERVICE_ROLE_KEY — see .env.example.
+
+services:
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      PORT: "8080"
+      NODE_ENV: production
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8080/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
