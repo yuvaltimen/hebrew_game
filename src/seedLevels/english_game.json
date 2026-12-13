@@ -1,30 +1,14 @@
 {
   "id": "forgotten-gardens-recovery",
-  "version": 2,
-  "language": {
-    "code": "en",
-    "name": "English",
-    "label": "Conversational English",
-    "direction": "ltr"
-  },
-  "difficulty": "intermediate",
-  "title_local": "The Forgotten Gardens",
-  "title_en": "The Forgotten Gardens: A Wilderness Errand",
-  "objective_local": "Find the Star Compass and the Seed of Eternity, then bring both objects back to Elias at the entrance.",
-  "objective_en": "Explore the forgotten gardens, find the Star Compass in the northern observatory and the Seed of Eternity in the southern sanctuary, then return both to Elias at the entrance.",
-  "success_criteria": [
-    "The player explores the gardens and reaches the Astral Observatory.",
-    "The player picks up the Star Compass.",
-    "The player explores the southern gardens and reaches the Botanical Sanctuary.",
-    "The player picks up the Seed of Eternity.",
-    "The player returns to Elias and gives him both objects.",
-    "The player clearly communicates that both requested objects have been returned."
-  ],
   "scene": {
-    "setting_description": "The Forgotten Gardens are a vast, overgrown estate reclaimed by nature. A broad river winds across the grounds, dividing the landscape into northern and southern reaches. Two old stone crossings connect the banks. The western side is greener and more sheltered, with tall grass, shallow pools, sandy riverbanks, and the remains of a botanical garden. The eastern side rises into rocky terraces and open clearings. In the far north stands a ruined Astral Observatory, where the Star Compass was last seen. In the south, beyond the river and through a broad meadow, lies the Botanical Sanctuary, where the Seed of Eternity is protected. The player begins at an old entrance arch beside Elias. The paths are not a tight puzzle maze: they are natural trails, clearings, banks, and stone formations that gently shape exploration. The player must travel to both distant landmarks and return to Elias with both objects.",
     "era": "An old, half-forgotten age; the gardens have been abandoned for generations.",
     "register": "Conversational English at an intermediate level. Use natural everyday phrasing, varied but accessible vocabulary, and occasional spatial language such as across, beyond, beside, along, through, and toward. Keep instructions clear without sounding like a tutorial.",
-    "atmosphere": "Wonder, quiet adventure, and gentle mystery. The landscape should feel alive and beautiful rather than hostile."
+    "atmosphere": "Wonder, quiet adventure, and gentle mystery. The landscape should feel alive and beautiful rather than hostile.",
+    "setting_description": "The Forgotten Gardens are a vast, overgrown estate reclaimed by nature. A broad river winds across the grounds, dividing the landscape into northern and southern reaches. Two old stone crossings connect the banks. The western side is greener and more sheltered, with tall grass, shallow pools, sandy riverbanks, and the remains of a botanical garden. The eastern side rises into rocky terraces and open clearings. In the far north stands a ruined Astral Observatory, where the Star Compass was last seen. In the south, beyond the river and through a broad meadow, lies the Botanical Sanctuary, where the Seed of Eternity is protected. The player begins at an old entrance arch beside Elias. The paths are not a tight puzzle maze: they are natural trails, clearings, banks, and stone formations that gently shape exploration. The player must travel to both distant landmarks and return to Elias with both objects."
+  },
+  "spawn": {
+    "x": 3,
+    "y": 3
   },
   "tiles": [
     [
@@ -3148,49 +3132,54 @@
       "wall"
     ]
   ],
-  "spawn": {
-    "x": 3,
-    "y": 3
-  },
+  "version": 2,
+  "concepts": [
+    {
+      "id": "both_relics_returned",
+      "description": "The player explicitly communicates to Elias that BOTH the Star Compass and the Seed of Eternity have been brought back and given to him. This means both objects have been physically handed over, not merely found, seen, or carried. Accept clear paraphrases in natural English. Do not trigger if the player mentions only one object or only says they found the objects without communicating that both have been returned to Elias.",
+      "display_local": "Both treasures have been returned to Elias"
+    }
+  ],
   "entities": [
     {
-      "kind": "npc",
       "id": "elias",
-      "name_local": "Elias",
+      "kind": "npc",
+      "theme": {
+        "skin": "#e8c39e",
+        "accent": "#1f2d3d",
+        "primary": "#3a6b9c"
+      },
       "name_en": "Elias",
       "position": {
         "x": 2,
         "y": 2
       },
-      "theme": {
-        "primary": "#3a6b9c",
-        "accent": "#1f2d3d",
-        "skin": "#e8c39e"
-      },
       "archetype": "secret_recipient",
+      "opener_en": "There you are! I was beginning to think the gardens had swallowed you too. I need two things brought back: the Star Compass and the Seed of Eternity. Have you found either one?",
+      "attributes": {
+        "lore": "Elias remembers when the gardens were a place of discovery rather than a wilderness.",
+        "role": "Keeper of the old entrance arch and caretaker of the garden's remaining history.",
+        "_goal": "Recover both the Star Compass and the Seed of Eternity. The player must physically pick up both objects and give both to Elias. Do not treat merely saying that they found them as completion.",
+        "personality": "Warm, patient, slightly theatrical, and deeply attached to the gardens.",
+        "_completion_rule": "Only acknowledge the task as complete when both objects have been given to Elias. If the player has only one, thank them for that one and remind them which one is still missing. If they have neither, encourage them to explore both distant landmarks. The final win concept should be recognized only when the player explicitly communicates that both objects have been returned to Elias."
+      },
+      "can_reveal": [],
+      "name_local": "Elias",
       "disposition": "warm",
-      "initial_mood": "thinking",
-      "initial_trust": 3,
       "knows_about": [
         "garden_lore",
         "the_gardens_fell_silent",
         "elias_and_the_gardenskeeper"
       ],
+      "initial_mood": "thinking",
+      "opener_local": "There you are! I was beginning to think the gardens had swallowed you too. I need two things brought back: the Star Compass and the Seed of Eternity. Have you found either one?",
       "watching_for": [
         "both_relics_returned"
       ],
-      "can_reveal": [],
-      "opener_local": "There you are! I was beginning to think the gardens had swallowed you too. I need two things brought back: the Star Compass and the Seed of Eternity. Have you found either one?",
-      "opener_en": "There you are! I was beginning to think the gardens had swallowed you too. I need two things brought back: the Star Compass and the Seed of Eternity. Have you found either one?",
-      "attributes": {
-        "role": "Keeper of the old entrance arch and caretaker of the garden's remaining history.",
-        "_goal": "Recover both the Star Compass and the Seed of Eternity. The player must physically pick up both objects and give both to Elias. Do not treat merely saying that they found them as completion.",
-        "_completion_rule": "Only acknowledge the task as complete when both objects have been given to Elias. If the player has only one, thank them for that one and remind them which one is still missing. If they have neither, encourage them to explore both distant landmarks. The final win concept should be recognized only when the player explicitly communicates that both objects have been returned to Elias.",
-        "personality": "Warm, patient, slightly theatrical, and deeply attached to the gardens.",
-        "lore": "Elias remembers when the gardens were a place of discovery rather than a wilderness."
-      },
+      "initial_trust": 3,
       "mock_responses": [
         {
+          "mood": "happy",
           "when": [
             "both",
             "everything",
@@ -3199,68 +3188,73 @@
             "I brought them both",
             "here they are"
           ],
-          "reply_local": "You found them both! The Star Compass and the Seed of Eternity, together again. I can hardly believe it. The gardens may yet have a future. Thank you, truly.",
           "reply_en": "You found them both! The Star Compass and the Seed of Eternity, together again. I can hardly believe it. The gardens may yet have a future. Thank you, truly.",
-          "mood": "happy",
+          "reply_local": "You found them both! The Star Compass and the Seed of Eternity, together again. I can hardly believe it. The gardens may yet have a future. Thank you, truly.",
           "trust_delta": 2,
           "recognized_concepts": [
             "both_relics_returned"
           ]
         },
         {
+          "mood": "happy",
           "when": [
             "compass"
           ],
-          "reply_local": "The Star Compass! Wonderful. But the Seed of Eternity is still missing. It should be somewhere in the southern Botanical Sanctuary.",
           "reply_en": "The Star Compass! Wonderful. But the Seed of Eternity is still missing. It should be somewhere in the southern Botanical Sanctuary.",
-          "mood": "happy",
+          "reply_local": "The Star Compass! Wonderful. But the Seed of Eternity is still missing. It should be somewhere in the southern Botanical Sanctuary.",
           "trust_delta": 1
         },
         {
+          "mood": "happy",
           "when": [
             "seed"
           ],
-          "reply_local": "The Seed of Eternity! That's one of them. We still need the Star Compass from the northern observatory.",
           "reply_en": "The Seed of Eternity! That's one of them. We still need the Star Compass from the northern observatory.",
-          "mood": "happy",
+          "reply_local": "The Seed of Eternity! That's one of them. We still need the Star Compass from the northern observatory.",
           "trust_delta": 1
         },
         {
+          "mood": "happy",
           "when": [
             "hello",
             "hi",
             "hey"
           ],
-          "reply_local": "Welcome back. The gardens are full of old paths and quiet places. Look for the ruined observatory in the north and the sanctuary in the south.",
           "reply_en": "Welcome back. The gardens are full of old paths and quiet places. Look for the ruined observatory in the north and the sanctuary in the south.",
-          "mood": "happy"
+          "reply_local": "Welcome back. The gardens are full of old paths and quiet places. Look for the ruined observatory in the north and the sanctuary in the south."
         },
         {
+          "mood": "thinking",
           "when": [],
-          "reply_local": "Take your time. The river divides the gardens, but the old stone crossings will take you between its banks. The observatory lies to the north; the sanctuary is far to the south.",
           "reply_en": "Take your time. The river divides the gardens, but the old stone crossings will take you between its banks. The observatory lies to the north; the sanctuary is far to the south.",
-          "mood": "thinking"
+          "reply_local": "Take your time. The river divides the gardens, but the old stone crossings will take you between its banks. The observatory lies to the north; the sanctuary is far to the south."
         }
       ]
     },
     {
-      "kind": "npc",
       "id": "mara",
-      "name_local": "Mara",
+      "kind": "npc",
+      "theme": {
+        "skin": "#e8c39e",
+        "accent": "#3a1e1e",
+        "primary": "#c44545"
+      },
       "name_en": "Mara",
       "position": {
         "x": 8,
         "y": 50
       },
-      "theme": {
-        "primary": "#c44545",
-        "accent": "#3a1e1e",
-        "skin": "#e8c39e"
-      },
       "archetype": "helper",
+      "opener_en": "Hello, traveler! The gardens are easier to understand when you follow the land. The river cuts across the grounds, and the old stone crossings will take you north or south.",
+      "attributes": {
+        "role": "A gentle caretaker who has remained in the southern gardens, tending the plants that survived.",
+        "_purpose": "Optional guide only. Do not gate either object or the win condition behind conversation with Mara.",
+        "guidance": "The Astral Observatory is far to the north and contains the Star Compass. The Botanical Sanctuary is here in the south and holds the Seed of Eternity. The river can be crossed at the old broad stone crossings.",
+        "personality": "Warm, observant, and fond of the natural world. She gives useful directions without solving the exploration for the player."
+      },
+      "can_reveal": [],
+      "name_local": "Mara",
       "disposition": "warm",
-      "initial_mood": "happy",
-      "initial_trust": 3,
       "knows_about": [
         "garden_lore",
         "the_gardens_fell_silent",
@@ -3269,262 +3263,268 @@
         "botanical_sanctuary",
         "astral_observatory"
       ],
-      "watching_for": [],
-      "can_reveal": [],
+      "initial_mood": "happy",
       "opener_local": "Hello, traveler! The gardens are easier to understand when you follow the land. The river cuts across the grounds, and the old stone crossings will take you north or south.",
-      "opener_en": "Hello, traveler! The gardens are easier to understand when you follow the land. The river cuts across the grounds, and the old stone crossings will take you north or south.",
-      "attributes": {
-        "role": "A gentle caretaker who has remained in the southern gardens, tending the plants that survived.",
-        "personality": "Warm, observant, and fond of the natural world. She gives useful directions without solving the exploration for the player.",
-        "guidance": "The Astral Observatory is far to the north and contains the Star Compass. The Botanical Sanctuary is here in the south and holds the Seed of Eternity. The river can be crossed at the old broad stone crossings.",
-        "_purpose": "Optional guide only. Do not gate either object or the win condition behind conversation with Mara."
-      },
+      "watching_for": [],
+      "initial_trust": 3,
       "mock_responses": [
         {
+          "mood": "happy",
           "when": [
             "observatory",
             "compass",
             "north"
           ],
-          "reply_local": "The observatory lies far to the north, beyond the river. Look for the old stone crossing, then follow the rocky ground toward the ruined dome.",
           "reply_en": "The observatory lies far to the north, beyond the river. Look for the old stone crossing, then follow the rocky ground toward the ruined dome.",
-          "mood": "happy"
+          "reply_local": "The observatory lies far to the north, beyond the river. Look for the old stone crossing, then follow the rocky ground toward the ruined dome."
         },
         {
+          "mood": "happy",
           "when": [
             "seed",
             "sanctuary",
             "here"
           ],
-          "reply_local": "You're close to the Botanical Sanctuary. The Seed of Eternity rests in a stone basin among the old planters. Keep an eye out for its soft green glow.",
           "reply_en": "You're close to the Botanical Sanctuary. The Seed of Eternity rests in a stone basin among the old planters. Keep an eye out for its soft green glow.",
-          "mood": "happy"
+          "reply_local": "You're close to the Botanical Sanctuary. The Seed of Eternity rests in a stone basin among the old planters. Keep an eye out for its soft green glow."
         },
         {
+          "mood": "thinking",
           "when": [
             "river",
             "cross",
             "bridge"
           ],
-          "reply_local": "The river is too wide to cross anywhere, but two old stone crossings still stand. One is near the western gardens, and the other is farther east.",
           "reply_en": "The river is too wide to cross anywhere, but two old stone crossings still stand. One is near the western gardens, and the other is farther east.",
-          "mood": "thinking"
+          "reply_local": "The river is too wide to cross anywhere, but two old stone crossings still stand. One is near the western gardens, and the other is farther east."
         },
         {
+          "mood": "happy",
           "when": [
             "hello",
             "hi",
             "hey"
           ],
-          "reply_local": "Welcome! It is lovely to meet someone who still wishes to explore these gardens.",
           "reply_en": "Welcome! It is lovely to meet someone who still wishes to explore these gardens.",
-          "mood": "happy"
+          "reply_local": "Welcome! It is lovely to meet someone who still wishes to explore these gardens."
         },
         {
+          "mood": "happy",
           "when": [],
-          "reply_local": "Take a moment to look around. The paths follow the shape of the land, and the river is a useful landmark.",
           "reply_en": "Take a moment to look around. The paths follow the shape of the land, and the river is a useful landmark.",
-          "mood": "happy"
+          "reply_local": "Take a moment to look around. The paths follow the shape of the land, and the river is a useful landmark."
         }
       ]
     },
     {
-      "kind": "object",
       "id": "star_compass",
-      "name_local": "Star Compass",
+      "kind": "object",
       "name_en": "Star Compass",
+      "attributes": {
+        "story": "The Star Compass once guided visitors through the gardens at night. It was left in the Astral Observatory when the estate was abandoned.",
+        "description": "An ornate brass compass with a dark glass face. Instead of pointing north, its needle turns slowly toward the stars, even in daylight.",
+        "pickup_hint": "It rests on a stone pedestal beneath the broken dome of the northern observatory."
+      },
+      "name_local": "Star Compass",
       "initial_location": {
-        "kind": "tile",
         "pos": {
           "x": 44,
           "y": 6
-        }
+        },
+        "kind": "tile"
       },
-      "visible_to_player": true,
-      "attributes": {
-        "description": "An ornate brass compass with a dark glass face. Instead of pointing north, its needle turns slowly toward the stars, even in daylight.",
-        "story": "The Star Compass once guided visitors through the gardens at night. It was left in the Astral Observatory when the estate was abandoned.",
-        "pickup_hint": "It rests on a stone pedestal beneath the broken dome of the northern observatory."
-      }
+      "visible_to_player": true
     },
     {
-      "kind": "object",
       "id": "seed_of_eternity",
-      "name_local": "Seed of Eternity",
+      "kind": "object",
       "name_en": "Seed of Eternity",
+      "attributes": {
+        "story": "Legend says the Seed of Eternity can restore life to a place that has been forgotten. It was kept safe in the Botanical Sanctuary.",
+        "description": "A large, luminous seed wrapped in a delicate silver husk. A faint green light pulses inside it, like a tiny heartbeat.",
+        "pickup_hint": "It rests in a small stone basin at the heart of the southern sanctuary."
+      },
+      "name_local": "Seed of Eternity",
       "initial_location": {
-        "kind": "tile",
         "pos": {
           "x": 5,
           "y": 53
-        }
+        },
+        "kind": "tile"
       },
-      "visible_to_player": true,
-      "attributes": {
-        "description": "A large, luminous seed wrapped in a delicate silver husk. A faint green light pulses inside it, like a tiny heartbeat.",
-        "story": "Legend says the Seed of Eternity can restore life to a place that has been forgotten. It was kept safe in the Botanical Sanctuary.",
-        "pickup_hint": "It rests in a small stone basin at the heart of the southern sanctuary."
-      }
+      "visible_to_player": true
     },
     {
-      "kind": "location",
       "id": "forgotten_gardens",
-      "name_local": "Forgotten Gardens",
-      "name_en": "Forgotten Gardens",
+      "kind": "location",
       "bounds": {
-        "x": 1,
-        "y": 1,
+        "h": 58,
         "w": 48,
-        "h": 58
+        "x": 1,
+        "y": 1
       },
+      "name_en": "Forgotten Gardens",
       "attributes": {
         "description": "The full overgrown estate, including the river, meadows, rocky terraces, and old garden paths."
-      }
+      },
+      "name_local": "Forgotten Gardens"
     },
     {
-      "kind": "location",
       "id": "entrance_arch",
-      "name_local": "Entrance Arch",
-      "name_en": "Entrance Arch",
+      "kind": "location",
       "bounds": {
-        "x": 1,
-        "y": 1,
+        "h": 7,
         "w": 8,
-        "h": 7
+        "x": 1,
+        "y": 1
       },
+      "name_en": "Entrance Arch",
       "attributes": {
         "description": "A weathered stone arch at the edge of the gardens. Elias waits here beside a collapsed gate."
-      }
+      },
+      "name_local": "Entrance Arch"
     },
     {
-      "kind": "location",
       "id": "astral_observatory",
-      "name_local": "Astral Observatory",
-      "name_en": "Astral Observatory",
+      "kind": "location",
       "bounds": {
-        "x": 39,
-        "y": 1,
+        "h": 9,
         "w": 10,
-        "h": 9
+        "x": 39,
+        "y": 1
       },
+      "name_en": "Astral Observatory",
       "attributes": {
         "description": "A ruined observatory in the northern reaches. Its roof has fallen away, leaving the stone platform open to the sky. The Star Compass rests here."
-      }
+      },
+      "name_local": "Astral Observatory"
     },
     {
-      "kind": "location",
       "id": "botanical_sanctuary",
-      "name_local": "Botanical Sanctuary",
-      "name_en": "Botanical Sanctuary",
+      "kind": "location",
       "bounds": {
-        "x": 1,
-        "y": 48,
+        "h": 11,
         "w": 10,
-        "h": 11
+        "x": 1,
+        "y": 48
       },
+      "name_en": "Botanical Sanctuary",
       "attributes": {
         "description": "A sheltered southern garden where ancient plants grow among broken stone planters. The Seed of Eternity rests in its central basin."
-      }
+      },
+      "name_local": "Botanical Sanctuary"
     },
     {
-      "kind": "lore",
       "id": "garden_lore",
+      "kind": "lore",
       "attributes": {
         "description": "The Forgotten Gardens were once a celebrated place where astronomers and botanists worked together. The observatory studied the movement of the stars, while the sanctuary preserved rare seeds. The Star Compass and the Seed of Eternity were the two treasures that connected their work: one helped people find their way, and the other helped life begin again. When the estate was abandoned, both treasures were left behind."
       }
     },
     {
-      "kind": "event",
       "id": "the_gardens_fell_silent",
+      "kind": "event",
       "attributes": {
         "when": "Generations before the player's arrival.",
-        "who_was_involved": "The last astronomers, botanists, and caretakers of the estate.",
-        "consequence": "A severe storm damaged the observatory and flooded parts of the grounds. The caretakers left in a hurry, and the two treasures became separated. Nature slowly reclaimed the paths and buildings. Elias has returned to recover the treasures before the remaining structures collapse."
+        "consequence": "A severe storm damaged the observatory and flooded parts of the grounds. The caretakers left in a hurry, and the two treasures became separated. Nature slowly reclaimed the paths and buildings. Elias has returned to recover the treasures before the remaining structures collapse.",
+        "who_was_involved": "The last astronomers, botanists, and caretakers of the estate."
       }
     },
     {
-      "kind": "relationship",
       "id": "elias_and_the_gardenskeeper",
+      "kind": "relationship",
       "attributes": {
+        "type": "former apprentice and mentor",
         "npc_a": "elias",
         "npc_b": "mara",
-        "type": "former apprentice and mentor",
         "history": "Elias learned the history of the estate from Mara, the last active caretaker of the southern gardens. He promised to protect the two treasures, but he was too young to retrieve them before the estate was abandoned.",
         "current_temperature": "Elias feels responsible for keeping the promise and is hopeful that the player can help."
       }
     }
   ],
-  "concepts": [
-    {
-      "id": "both_relics_returned",
-      "description": "The player explicitly communicates to Elias that BOTH the Star Compass and the Seed of Eternity have been brought back and given to him. This means both objects have been physically handed over, not merely found, seen, or carried. Accept clear paraphrases in natural English. Do not trigger if the player mentions only one object or only says they found the objects without communicating that both have been returned to Elias.",
-      "display_local": "Both treasures have been returned to Elias"
-    }
-  ],
+  "language": {
+    "code": "en",
+    "name": "English",
+    "label": "Conversational English",
+    "direction": "ltr"
+  },
+  "title_en": "The Forgotten Gardens: A Wilderness Errand",
   "triggers": [
     {
       "id": "star_compass_found",
-      "description": "The player picks up the Star Compass in the Astral Observatory.",
-      "description_local": "The Star Compass was found",
+      "on_fire": [
+        "bookmark"
+      ],
       "condition": {
         "kind": "object_picked_up",
         "object": "star_compass"
       },
-      "on_fire": [
-        "bookmark"
-      ]
+      "description": "The player picks up the Star Compass in the Astral Observatory.",
+      "description_local": "The Star Compass was found"
     },
     {
       "id": "seed_found",
-      "description": "The player picks up the Seed of Eternity in the Botanical Sanctuary.",
-      "description_local": "The Seed of Eternity was found",
+      "on_fire": [
+        "bookmark"
+      ],
       "condition": {
         "kind": "object_picked_up",
         "object": "seed_of_eternity"
       },
-      "on_fire": [
-        "bookmark"
-      ]
+      "description": "The player picks up the Seed of Eternity in the Botanical Sanctuary.",
+      "description_local": "The Seed of Eternity was found"
     },
     {
       "id": "star_compass_returned",
-      "description": "The player gives the Star Compass to Elias.",
-      "description_local": "The Star Compass was returned",
+      "on_fire": [
+        "bookmark"
+      ],
       "condition": {
         "kind": "object_given",
         "object": "star_compass",
         "to_npc": "elias"
       },
-      "on_fire": [
-        "bookmark"
-      ]
+      "description": "The player gives the Star Compass to Elias.",
+      "description_local": "The Star Compass was returned"
     },
     {
       "id": "seed_returned",
-      "description": "The player gives the Seed of Eternity to Elias.",
-      "description_local": "The Seed of Eternity was returned",
+      "on_fire": [
+        "bookmark"
+      ],
       "condition": {
         "kind": "object_given",
         "object": "seed_of_eternity",
         "to_npc": "elias"
       },
-      "on_fire": [
-        "bookmark"
-      ]
+      "description": "The player gives the Seed of Eternity to Elias.",
+      "description_local": "The Seed of Eternity was returned"
     },
     {
       "id": "both_treasures_delivered",
-      "description": "The player has returned both objects and explicitly tells Elias that both have been delivered. This is the sole scene completion condition.",
-      "description_local": "The two treasures are together again",
-      "condition": {
-        "kind": "concept_recognized",
-        "npc": "elias",
-        "concept": "both_relics_returned"
-      },
       "on_fire": [
         "bookmark",
         "end_scene"
-      ]
+      ],
+      "condition": {
+        "npc": "elias",
+        "kind": "concept_recognized",
+        "concept": "both_relics_returned"
+      },
+      "description": "The player has returned both objects and explicitly tells Elias that both have been delivered. This is the sole scene completion condition.",
+      "description_local": "The two treasures are together again"
     }
+  ],
+  "difficulty": "intermediate",
+  "title_local": "The Forgotten Gardens",
+  "objective_en": "Explore the forgotten gardens, find the Star Compass in the northern observatory and the Seed of Eternity in the southern sanctuary, then return both to Elias at the entrance.",
+  "objective_local": "Find the Star Compass and the Seed of Eternity, then bring both objects back to Elias at the entrance.",
+  "success_criteria": [
+    "The player explores the gardens and reaches the Astral Observatory.",
+    "The player picks up the Star Compass.",
+    "The player explores the southern gardens and reaches the Botanical Sanctuary.",
+    "The player picks up the Seed of Eternity.",
+    "The player returns to Elias and gives him both objects.",
+    "The player clearly communicates that both requested objects have been returned."
   ]
 }
