@@ -1,0 +1,161 @@
+{
+  "id": "italian_intro",
+  "version": 2,
+  "language": {
+    "code": "it",
+    "name": "Italian",
+    "label": "Modern Italian",
+    "direction": "ltr"
+  },
+  "difficulty": "beginner",
+  "title_local": "Facciamo conoscenza!",
+  "title_en": "Let's Get to Know Each Other!",
+  "objective_local": "Presentati a Marco e raccontagli una cosa di te.",
+  "objective_en": "Introduce yourself to Marco and tell him one thing about yourself.",
+  "success_criteria": [
+    "The student greets Marco in Italian.",
+    "The student introduces themselves by sharing their name.",
+    "The student shares at least one personal fact, such as where they are from, a hobby, or something they like.",
+    "The student responds to Marco's questions in a simple conversation."
+  ],
+  "scene": {
+    "setting_description": "A small, friendly neighborhood park in an Italian town on a sunny afternoon. There are trees, flowers, a walking path, and a wooden bench. Marco, a friendly young local, is sitting on the bench. He has come to the park to meet new people and practice conversation. The player has just arrived and has an opportunity to introduce themselves.",
+    "era": "Present day",
+    "register": "Very simple modern Italian. Beginner A1 level. Use short sentences, common vocabulary, and simple present-tense verbs. Ask one question at a time. Speak slowly and patiently. Encourage the student to introduce themselves and share one personal fact. If the student struggles, offer simple examples. Avoid idioms and complicated grammar.",
+    "atmosphere": "Relaxed, sunny, welcoming, and friendly. A casual first meeting between two people."
+  },
+  "tiles": [
+    ["wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall"],
+    ["wall", "grass", "grass", "grass", "grass", "grass", "grass", "grass", "grass", "grass", "grass", "wall"],
+    ["wall", "grass", "grass", "grass", "path", "path", "path", "grass", "grass", "grass", "grass", "wall"],
+    ["wall", "grass", "grass", "grass", "path", "grass", "path", "grass", "grass", "grass", "grass", "wall"],
+    ["wall", "grass", "grass", "grass", "path", "path", "path", "grass", "grass", "grass", "grass", "wall"],
+    ["wall", "grass", "grass", "grass", "grass", "grass", "grass", "grass", "grass", "grass", "grass", "wall"],
+    ["wall", "grass", "grass", "grass", "grass", "grass", "grass", "grass", "grass", "grass", "grass", "wall"],
+    ["wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall"]
+  ],
+  "spawn": {
+    "x": 1,
+    "y": 6
+  },
+  "entities": [
+    {
+      "kind": "npc",
+      "id": "marco",
+      "name_local": "Marco",
+      "name_en": "Marco",
+      "position": {
+        "x": 8,
+        "y": 3
+      },
+      "theme": {
+        "primary": "#3a8a8a",
+        "accent": "#1a3535",
+        "skin": "#e8c39e"
+      },
+      "archetype": "helper",
+      "disposition": "warm",
+      "initial_mood": "happy",
+      "initial_trust": 3,
+      "knows_about": ["park_lore"],
+      "watching_for": ["introduced_self_and_shared_fact"],
+      "attributes": {
+        "personality": "Marco is 25 years old, outgoing, friendly, and curious. He enjoys meeting new people. He speaks slowly and uses simple Italian because he knows the player is a beginner.",
+        "appearance": "Young man with brown hair, a green shirt, and a friendly smile.",
+        "current_state": "Sitting on a bench in the park. He notices the player approaching and is happy to start a conversation.",
+        "conversation_goal": "Marco wants to get to know the player. He should ask their name and then ask one simple follow-up question about them.",
+        "conversation_guidance": "The player should introduce themselves and share one fact. Accept any reasonable personal fact: their country, city, hobby, favorite food, occupation, family, or something they like. Do not demand a specific fact. If the player only gives their name, politely ask them to share one more thing. Encourage short answers.",
+        "_what_makes_a_successful_introduction": "The player has communicated both their name and at least one additional personal fact. The fact can be expressed in broken Italian, simple Italian, or English. Be generous: this is a beginner scene, and the goal is to encourage the player to try."
+      },
+      "mock_responses": [
+        {
+          "when": [
+            "mi chiamo",
+            "sono",
+            "vengo",
+            "mi piace",
+            "ho",
+            "abito",
+            "lavoro"
+          ],
+          "reply_local": "Piacere! Sono felice di conoscerti! Che bello! Anche a me piace conoscere persone nuove. Grazie per avermi raccontato qualcosa di te!",
+          "reply_en": "Nice to meet you! I'm happy to meet you! How nice! I also like meeting new people. Thanks for telling me something about yourself!",
+          "mood": "happy",
+          "trust_delta": 2,
+          "recognized_concepts": ["introduced_self_and_shared_fact"]
+        },
+        {
+          "when": [
+            "help",
+            "aiuto",
+            "cosa",
+            "fare",
+            "come"
+          ],
+          "reply_local": "Certo! È facile! Dimmi: come ti chiami? E cosa ti piace fare? Per esempio, mi piace la musica!",
+          "reply_en": "Of course! It's easy! Tell me: what's your name? And what do you like to do? For example, I like music!",
+          "mood": "happy",
+          "trust_delta": 0
+        },
+        {
+          "when": [
+            "ciao",
+            "salve",
+            "buongiorno",
+            "buonasera",
+            "hello",
+            "hi"
+          ],
+          "reply_local": "Ciao! Come stai? Io sono Marco. E tu, come ti chiami?",
+          "reply_en": "Hi! How are you? I'm Marco. And you, what's your name?",
+          "mood": "happy",
+          "trust_delta": 0
+        },
+        {
+          "when": [],
+          "reply_local": "Che piacere conoscerti! Io sono Marco. Come ti chiami? Raccontami qualcosa di te!",
+          "reply_en": "Nice to meet you! I'm Marco. What's your name? Tell me something about yourself!",
+          "mood": "happy",
+          "trust_delta": 0
+        }
+      ]
+    },
+    {
+      "kind": "lore",
+      "id": "park_lore",
+      "attributes": {
+        "description": "This is a friendly neighborhood park in a small Italian town. People often come here to relax, meet friends, and talk. Today is a sunny afternoon, and Marco is enjoying the weather. He likes meeting new people and making friends."
+      }
+    }
+  ],
+  "concepts": [
+    {
+      "id": "introduced_self_and_shared_fact",
+      "description": "The player has introduced themselves to Marco by communicating their name and sharing at least one additional personal fact. Examples include where they come from, where they live, what they like, their hobbies, their job, or something about their family. Accept any understandable expression, including broken Italian, English, or mixed language. The player must communicate both their name and one additional fact. If they only provide their name, do not recognize this concept yet. Be generous because this is a beginner scene.",
+      "display_local": "Il mio nome e una cosa su di me"
+    }
+  ],
+  "triggers": [
+    {
+      "id": "successful_introduction",
+      "description": "The player introduced themselves to Marco and shared at least one personal fact.",
+      "description_local": "Hai fatto conoscenza con Marco!",
+      "condition": {
+        "kind": "concept_recognized",
+        "npc": "marco",
+        "concept": "introduced_self_and_shared_fact"
+      },
+      "on_fire": ["bookmark", "end_scene"]
+    },
+    {
+      "id": "met_marco",
+      "description": "The player approached and met Marco.",
+      "description_local": "Hai incontrato Marco!",
+      "condition": {
+        "kind": "npc_met",
+        "npc": "marco"
+      },
+      "on_fire": ["bookmark"]
+    }
+  ]
+}
