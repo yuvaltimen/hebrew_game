@@ -8,9 +8,9 @@ const PLAYER_NAME_KEY = "playerName";
 
 export function loadPlayerName(): string {
   try {
-    return localStorage.getItem(PLAYER_NAME_KEY) ?? "";
+    return localStorage.getItem(PLAYER_NAME_KEY) ?? "PLAYER_1";
   } catch {
-    return "";
+    return "PLAYER_1";
   }
 }
 
