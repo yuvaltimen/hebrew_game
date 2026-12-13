@@ -7,8 +7,8 @@
     "setting_description": "The Forgotten Gardens are a vast, overgrown estate reclaimed by nature. A broad river winds across the grounds, dividing the landscape into northern and southern reaches. Two old stone crossings connect the banks. The western side is greener and more sheltered, with tall grass, shallow pools, sandy riverbanks, and the remains of a botanical garden. The eastern side rises into rocky terraces and open clearings. In the far north stands a ruined Astral Observatory, where the Star Compass was last seen. In the south, beyond the river and through a broad meadow, lies the Botanical Sanctuary, where the Seed of Eternity is protected. The player begins at an old entrance arch beside Elias. The paths are not a tight puzzle maze: they are natural trails, clearings, banks, and stone formations that gently shape exploration. The player must travel to both distant landmarks and return to Elias with both objects."
   },
   "spawn": {
-    "x": 3,
-    "y": 3
+    "x": 2,
+    "y": 2
   },
   "tiles": [
     [
@@ -3151,8 +3151,8 @@
       },
       "name_en": "Elias",
       "position": {
-        "x": 2,
-        "y": 2
+        "x": 7,
+        "y": 3
       },
       "archetype": "secret_recipient",
       "opener_en": "There you are! I was beginning to think the gardens had swallowed you too. I need two things brought back: the Star Compass and the Seed of Eternity. Have you found either one?",
