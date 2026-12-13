@@ -28,6 +28,7 @@ export function Editor({ levelId, existingIds, onSaved, onExit, onPlayTest }: Pr
   const [draft, setDraft] = useState<SceneDefinition | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tool, setTool] = useState<EditorTool>({ kind: "paint", tile: "stone" });
+  const [zoom, setZoom] = useState(1);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -283,9 +284,11 @@ export function Editor({ levelId, existingIds, onSaved, onExit, onPlayTest }: Pr
 
       <div className="editor-body">
         <div className="editor-map-wrap">
+          <ZoomControl zoom={zoom} onZoom={setZoom} />
           <MapEditor
             scene={draft}
             tool={tool}
+            zoom={zoom}
             onTileChange={handleTileChange}
             onSpawnChange={handleSpawnChange}
             onEntityPlace={handleEntityPlace}
@@ -387,6 +390,52 @@ function Section({
 
 const MIN_DIM = 6;
 const MAX_DIM = 50;
+const ZOOM_STOPS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
+function ZoomControl({
+  zoom,
+  onZoom,
+}: {
+  zoom: number;
+  onZoom: (z: number) => void;
+}) {
+  const step = (dir: 1 | -1) => {
+    const i = ZOOM_STOPS.findIndex((s) => Math.abs(s - zoom) < 0.01);
+    const cur = i === -1 ? ZOOM_STOPS.indexOf(1) : i;
+    const next = Math.max(0, Math.min(ZOOM_STOPS.length - 1, cur + dir));
+    onZoom(ZOOM_STOPS[next]);
+  };
+  return (
+    <div className="editor-zoom" role="group" aria-label="Zoom">
+      <button
+        type="button"
+        onClick={() => step(-1)}
+        disabled={zoom <= ZOOM_STOPS[0] + 0.01}
+        title="Zoom out"
+        aria-label="Zoom out"
+      >
+        −
+      </button>
+      <button
+        type="button"
+        className="editor-zoom-label"
+        onClick={() => onZoom(1)}
+        title="Reset zoom to 100%"
+      >
+        {Math.round(zoom * 100)}%
+      </button>
+      <button
+        type="button"
+        onClick={() => step(1)}
+        disabled={zoom >= ZOOM_STOPS[ZOOM_STOPS.length - 1] - 0.01}
+        title="Zoom in"
+        aria-label="Zoom in"
+      >
+        +
+      </button>
+    </div>
+  );
+}
 
 function MapSizeControls({
   width,
@@ -412,6 +461,12 @@ function MapSizeControls({
     if (nw !== width || nh !== height) onResize(nw, nh);
   };
 
+  const bump = (axis: "w" | "h", delta: number) => {
+    const nw = axis === "w" ? clamp(width + delta, MIN_DIM, MAX_DIM) : width;
+    const nh = axis === "h" ? clamp(height + delta, MIN_DIM, MAX_DIM) : height;
+    if (nw !== width || nh !== height) onResize(nw, nh);
+  };
+
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {
       (e.target as HTMLInputElement).blur();
@@ -422,33 +477,72 @@ function MapSizeControls({
     <div className="map-size-row">
       <span className="field-label">Map size</span>
       <div className="map-size-inputs">
-        <input
-          type="number"
-          min={MIN_DIM}
-          max={MAX_DIM}
-          value={w}
-          onChange={(e) => setW(e.target.value)}
-          onBlur={commit}
-          onKeyDown={onKeyDown}
-          aria-label="Width"
-        />
+        <div className="map-size-stepper">
+          <button
+            type="button"
+            onClick={() => bump("w", -1)}
+            disabled={width <= MIN_DIM}
+            aria-label="Decrease width"
+            title="Decrease width"
+          >
+            −
+          </button>
+          <input
+            type="number"
+            min={MIN_DIM}
+            max={MAX_DIM}
+            value={w}
+            onChange={(e) => setW(e.target.value)}
+            onBlur={commit}
+            onKeyDown={onKeyDown}
+            aria-label="Width"
+          />
+          <button
+            type="button"
+            onClick={() => bump("w", 1)}
+            disabled={width >= MAX_DIM}
+            aria-label="Increase width"
+            title="Increase width"
+          >
+            +
+          </button>
+        </div>
         <span className="map-size-x">×</span>
-        <input
-          type="number"
-          min={MIN_DIM}
-          max={MAX_DIM}
-          value={h}
-          onChange={(e) => setH(e.target.value)}
-          onBlur={commit}
-          onKeyDown={onKeyDown}
-          aria-label="Height"
-        />
+        <div className="map-size-stepper">
+          <button
+            type="button"
+            onClick={() => bump("h", -1)}
+            disabled={height <= MIN_DIM}
+            aria-label="Decrease height"
+            title="Decrease height"
+          >
+            −
+          </button>
+          <input
+            type="number"
+            min={MIN_DIM}
+            max={MAX_DIM}
+            value={h}
+            onChange={(e) => setH(e.target.value)}
+            onBlur={commit}
+            onKeyDown={onKeyDown}
+            aria-label="Height"
+          />
+          <button
+            type="button"
+            onClick={() => bump("h", 1)}
+            disabled={height >= MAX_DIM}
+            aria-label="Increase height"
+            title="Increase height"
+          >
+            +
+          </button>
+        </div>
         <span className="map-size-unit">tiles</span>
       </div>
       <p className="field-hint">
-        Resizing pads new tiles as walls/stone and clamps any spawn or entity
-        position that ends up outside the new bounds. Press Enter or click
-        away to apply.
+        Use ± to grow/shrink one row or column. New edges fill with walls;
+        shrinking clamps spawn and entity positions back inside.
       </p>
     </div>
   );

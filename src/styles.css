@@ -1176,6 +1176,7 @@ body,
 }
 
 .editor-map-wrap {
+  position: relative;
   overflow: auto;
   padding: 24px;
   background:
@@ -1189,6 +1190,19 @@ body,
   display: flex;
   align-items: flex-start;
   justify-content: center;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
+}
+.editor-map-wrap::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.editor-map-wrap::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+}
+.editor-map-wrap::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
 }
 
 .editor-map-wrap canvas {
@@ -1196,6 +1210,54 @@ body,
   border-radius: 6px;
   display: block;
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+  /* Keep tiles sharp when zoomed in; CSS downscale still goes through
+     bilinear filtering, which is fine for zoom-out. */
+  image-rendering: pixelated;
+}
+
+/* Floating zoom pill — anchored to the map wrap, not the scrolling content,
+   so it stays pinned at the top-left as the map scrolls. Absolute (not sticky)
+   avoids fighting with the wrap's flex centering. */
+.editor-zoom {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: inline-flex;
+  align-items: stretch;
+  gap: 1px;
+  background: rgba(20, 16, 12, 0.88);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+  z-index: 2;
+  backdrop-filter: blur(4px);
+}
+.editor-zoom button {
+  background: transparent;
+  color: var(--text-dim);
+  border: none;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  border-radius: 999px;
+  cursor: pointer;
+  min-width: 28px;
+}
+.editor-zoom button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+.editor-zoom button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.editor-zoom .editor-zoom-label {
+  min-width: 48px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  font-weight: 600;
 }
 
 .editor-panel {
@@ -1913,20 +1975,55 @@ body,
   align-items: center;
   gap: 8px;
 }
-.map-size-inputs input {
-  width: 64px;
-  background: var(--bg-deep);
+.map-size-stepper {
+  display: inline-flex;
+  align-items: stretch;
   border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--bg-deep);
+}
+.map-size-stepper button {
+  background: transparent;
+  color: var(--text-dim);
+  border: none;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  min-width: 24px;
+}
+.map-size-stepper button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
   color: var(--text);
-  padding: 6px 8px;
-  border-radius: 4px;
+}
+.map-size-stepper button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.map-size-stepper input {
+  width: 44px;
+  background: transparent;
+  border: none;
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  color: var(--text);
+  padding: 6px 4px;
   font-family: inherit;
   font-size: 13px;
   text-align: center;
+  /* Hide native number spinners; we have our own ± buttons. */
+  -moz-appearance: textfield;
 }
-.map-size-inputs input:focus {
+.map-size-stepper input::-webkit-outer-spin-button,
+.map-size-stepper input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.map-size-stepper input:focus {
   outline: none;
-  border-color: var(--accent-soft);
+  background: rgba(255, 196, 107, 0.06);
 }
 .map-size-x {
   color: var(--text-faint);

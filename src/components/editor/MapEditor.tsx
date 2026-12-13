@@ -47,6 +47,7 @@ export type EditorTool =
 interface Props {
   scene: SceneDefinition;
   tool: EditorTool;
+  zoom?: number;
   onTileChange: (x: number, y: number, tile: TileType) => void;
   onSpawnChange: (x: number, y: number) => void;
   onEntityPlace: (entityId: string, x: number, y: number) => void;
@@ -56,6 +57,7 @@ interface Props {
 export function MapEditor({
   scene,
   tool,
+  zoom = 1,
   onTileChange,
   onSpawnChange,
   onEntityPlace,
@@ -76,10 +78,13 @@ export function MapEditor({
     draw(ctx, scene, hover, tool);
   }, [scene, hover, tool]);
 
+  // Use the rendered rect (not the fixed TILE constant) so this stays accurate
+  // when the canvas is CSS-scaled by zoom.
   const tileFromEvent = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const x = Math.floor((e.clientX - rect.left) / TILE);
-    const y = Math.floor((e.clientY - rect.top) / TILE);
+    if (rect.width === 0 || rect.height === 0) return null;
+    const x = Math.floor(((e.clientX - rect.left) / rect.width) * w);
+    const y = Math.floor(((e.clientY - rect.top) / rect.height) * h);
     if (x < 0 || x >= w || y < 0 || y >= h) return null;
     return { x, y };
   };
@@ -102,7 +107,11 @@ export function MapEditor({
       ref={canvasRef}
       width={w * TILE}
       height={h * TILE}
-      style={{ width: w * TILE, height: h * TILE, cursor: cursorFor(tool) }}
+      style={{
+        width: w * TILE * zoom,
+        height: h * TILE * zoom,
+        cursor: cursorFor(tool),
+      }}
       onMouseDown={(e) => {
         const t = tileFromEvent(e);
         if (!t) return;
