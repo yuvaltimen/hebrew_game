@@ -4,6 +4,7 @@ import { EntityList } from "../components/editor/EntityList";
 import { ConceptList } from "../components/editor/ConceptList";
 import { TriggerList } from "../components/editor/TriggerList";
 import { SceneForm } from "../components/editor/SceneForm";
+import { ZoomControl } from "../components/ZoomControl";
 import { createLevel, getLevel, updateLevel } from "../api/levels";
 import {
   DEFAULT_LANGUAGE,
@@ -284,7 +285,12 @@ export function Editor({ levelId, existingIds, onSaved, onExit, onPlayTest }: Pr
 
       <div className="editor-body">
         <div className="editor-map-wrap">
-          <ZoomControl zoom={zoom} onZoom={setZoom} />
+          <ZoomControl
+            zoom={zoom}
+            onZoom={setZoom}
+            stops={EDITOR_ZOOM_STOPS}
+            className="editor-zoom"
+          />
           <MapEditor
             scene={draft}
             tool={tool}
@@ -390,52 +396,7 @@ function Section({
 
 const MIN_DIM = 6;
 const MAX_DIM = 50;
-const ZOOM_STOPS = [0.5, 0.75, 1, 1.25, 1.5, 2];
-
-function ZoomControl({
-  zoom,
-  onZoom,
-}: {
-  zoom: number;
-  onZoom: (z: number) => void;
-}) {
-  const step = (dir: 1 | -1) => {
-    const i = ZOOM_STOPS.findIndex((s) => Math.abs(s - zoom) < 0.01);
-    const cur = i === -1 ? ZOOM_STOPS.indexOf(1) : i;
-    const next = Math.max(0, Math.min(ZOOM_STOPS.length - 1, cur + dir));
-    onZoom(ZOOM_STOPS[next]);
-  };
-  return (
-    <div className="editor-zoom" role="group" aria-label="Zoom">
-      <button
-        type="button"
-        onClick={() => step(-1)}
-        disabled={zoom <= ZOOM_STOPS[0] + 0.01}
-        title="Zoom out"
-        aria-label="Zoom out"
-      >
-        −
-      </button>
-      <button
-        type="button"
-        className="editor-zoom-label"
-        onClick={() => onZoom(1)}
-        title="Reset zoom to 100%"
-      >
-        {Math.round(zoom * 100)}%
-      </button>
-      <button
-        type="button"
-        onClick={() => step(1)}
-        disabled={zoom >= ZOOM_STOPS[ZOOM_STOPS.length - 1] - 0.01}
-        title="Zoom in"
-        aria-label="Zoom in"
-      >
-        +
-      </button>
-    </div>
-  );
-}
+const EDITOR_ZOOM_STOPS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
 function MapSizeControls({
   width,

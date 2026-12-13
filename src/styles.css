@@ -48,11 +48,21 @@ body,
 .play-stage {
   flex: 1;
   display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.play-canvas {
+  flex: 1;
+  display: flex;
   align-items: center;
   justify-content: center;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  background: var(--bg-deep);
 }
 
 /* ---------- Progress panel (right sidebar, always visible) ---------- */
@@ -1215,13 +1225,10 @@ body,
   image-rendering: pixelated;
 }
 
-/* Floating zoom pill — anchored to the map wrap, not the scrolling content,
-   so it stays pinned at the top-left as the map scrolls. Absolute (not sticky)
-   avoids fighting with the wrap's flex centering. */
-.editor-zoom {
-  position: absolute;
-  top: 12px;
-  left: 12px;
+/* Shared zoom pill — used by the editor (absolute-positioned over the map)
+   and the in-game toolbar (inline). Visual styling lives here; the context
+   classes (.editor-zoom, .play-zoom) just handle positioning. */
+.zoom-pill {
   display: inline-flex;
   align-items: stretch;
   gap: 1px;
@@ -1230,10 +1237,9 @@ body,
   border-radius: 999px;
   padding: 2px;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
-  z-index: 2;
   backdrop-filter: blur(4px);
 }
-.editor-zoom button {
+.zoom-pill button {
   background: transparent;
   color: var(--text-dim);
   border: none;
@@ -1245,19 +1251,28 @@ body,
   cursor: pointer;
   min-width: 28px;
 }
-.editor-zoom button:hover:not(:disabled) {
+.zoom-pill button:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.08);
   color: var(--text);
 }
-.editor-zoom button:disabled {
+.zoom-pill button:disabled {
   opacity: 0.35;
   cursor: default;
 }
-.editor-zoom .editor-zoom-label {
+.zoom-pill .zoom-pill-label {
   min-width: 48px;
   font-variant-numeric: tabular-nums;
   color: var(--text);
   font-weight: 600;
+}
+
+/* Editor: anchor the pill to the map wrap so it stays pinned top-left as the
+   map scrolls. Absolute (not sticky) avoids fighting with flex centering. */
+.editor-zoom {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
 }
 
 .editor-panel {
@@ -1719,15 +1734,15 @@ body,
   text-align: center;
 }
 
-/* Play toolbar */
+/* Play toolbar — in-flow row above the canvas. Not overlaid on the game. */
 .play-toolbar {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  right: 12px;
+  flex-shrink: 0;
   display: flex;
-  gap: 8px;
-  z-index: 10;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 14px;
+  background: var(--bg-elev-2);
+  border-bottom: 1px solid var(--border);
 }
 .play-toolbar .mock-toggle {
   margin-inline-start: auto;

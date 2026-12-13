@@ -3,6 +3,7 @@ import { GameView } from "../components/GameView";
 import { ChatPanel } from "../components/ChatPanel";
 import { ProgressPanel } from "../components/ProgressPanel";
 import { WinScreen } from "../components/WinScreen";
+import { ZoomControl } from "../components/ZoomControl";
 import { ExportScreen } from "./ExportScreen";
 import { getLevel } from "../api/levels";
 import {
@@ -88,6 +89,16 @@ function PlayInner({
   const [highlightedObject, setHighlightedObject] = useState<string | null>(null);
   const [chatLoading, setChatLoading] = useState(false);
   const [showExport, setShowExport] = useState(false);
+  const [zoom, setZoom] = useState(2);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+
+  const setClampedZoom = useCallback((z: number | ((prev: number) => number)) => {
+    setZoom((prev) => {
+      const next = typeof z === "function" ? z(prev) : z;
+      return Math.max(GAME_MIN_ZOOM, Math.min(GAME_MAX_ZOOM, next));
+    });
+  }, []);
 
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -185,6 +196,25 @@ function PlayInner({
         }
       }
 
+      // Zoom shortcuts. Only when not in chat and not typing in a field.
+      if (!cur.activeChat && !isEditableTarget(e)) {
+        if (e.code === "Equal" || e.code === "NumpadAdd") {
+          setClampedZoom(stepZoom(zoomRef.current, 1));
+          e.preventDefault();
+          return;
+        }
+        if (e.code === "Minus" || e.code === "NumpadSubtract") {
+          setClampedZoom(stepZoom(zoomRef.current, -1));
+          e.preventDefault();
+          return;
+        }
+        if (e.code === "Digit0" || e.code === "Numpad0") {
+          setClampedZoom(1);
+          e.preventDefault();
+          return;
+        }
+      }
+
       if (e.code === "Escape") {
         if (cur.activeChat) {
           setState(closeChat(cur));
@@ -206,7 +236,7 @@ function PlayInner({
       window.removeEventListener("keydown", onDown);
       window.removeEventListener("keyup", onUp);
     };
-  }, [scene, showExport]);
+  }, [scene, showExport, setClampedZoom]);
 
   const handleSend = useCallback(
     async (message: string) => {
@@ -310,34 +340,46 @@ function PlayInner({
 
   return (
     <div className="app play-app">
-      <div className="play-toolbar">
-        <button className="btn-ghost" type="button" onClick={onExit}>
-          ← Scenes
-        </button>
-        <button
-          type="button"
-          className={`mock-toggle ${state.mock_mode_active ? "is-mock" : "is-llm"}`}
-          onClick={handleToggleMock}
-          title={
-            state.mock_mode_active
-              ? "Mock mode — canned curator replies, no API calls. Click to enable the real LLM."
-              : "LLM mode — real model calls (costs tokens, slower). Click to switch back to mock."
-          }
-        >
-          {state.mock_mode_active ? "🧪 Mock mode" : "🤖 LLM mode"}
-        </button>
-        <button type="button" className="btn-ghost" onClick={handleEndSession}>
-          End & Export
-        </button>
-      </div>
-
       <div className="play-stage">
-        <GameView
-          level={scene}
-          state={state}
-          highlightedNpc={highlightedNpc}
-          highlightedObject={highlightedObject}
-        />
+        <div className="play-toolbar">
+          <button className="btn-ghost" type="button" onClick={onExit}>
+            ← Scenes
+          </button>
+          <button
+            type="button"
+            className={`mock-toggle ${state.mock_mode_active ? "is-mock" : "is-llm"}`}
+            onClick={handleToggleMock}
+            title={
+              state.mock_mode_active
+                ? "Mock mode — canned curator replies, no API calls. Click to enable the real LLM."
+                : "LLM mode — real model calls (costs tokens, slower). Click to switch back to mock."
+            }
+          >
+            {state.mock_mode_active ? "🧪 Mock mode" : "🤖 LLM mode"}
+          </button>
+          <ZoomControl
+            zoom={zoom}
+            onZoom={setClampedZoom}
+            stops={GAME_ZOOM_STOPS}
+            className="play-zoom"
+          />
+          <button type="button" className="btn-ghost" onClick={handleEndSession}>
+            End & Export
+          </button>
+        </div>
+
+        <div className="play-canvas">
+          <GameView
+            level={scene}
+            state={state}
+            highlightedNpc={highlightedNpc}
+            highlightedObject={highlightedObject}
+            zoom={zoom}
+            minZoom={GAME_MIN_ZOOM}
+            maxZoom={GAME_MAX_ZOOM}
+            onZoomChange={setClampedZoom}
+          />
+        </div>
       </div>
 
       <ProgressPanel level={scene} state={state} />
@@ -374,4 +416,26 @@ function PlayInner({
       )}
     </div>
   );
+}
+
+const GAME_ZOOM_STOPS = [0.5, 0.75, 1, 1.5, 2];
+const GAME_MIN_ZOOM = GAME_ZOOM_STOPS[0];
+const GAME_MAX_ZOOM = GAME_ZOOM_STOPS[GAME_ZOOM_STOPS.length - 1];
+
+function stepZoom(current: number, dir: 1 | -1): number {
+  // Snap to the nearest stop, then step to the next.
+  let near = 0;
+  let bestDist = Infinity;
+  for (let i = 0; i < GAME_ZOOM_STOPS.length; i++) {
+    const d = Math.abs(GAME_ZOOM_STOPS[i] - current);
+    if (d < bestDist) {
+      bestDist = d;
+      near = i;
+    }
+  }
+  const next = Math.max(
+    0,
+    Math.min(GAME_ZOOM_STOPS.length - 1, near + dir),
+  );
+  return GAME_ZOOM_STOPS[next];
 }

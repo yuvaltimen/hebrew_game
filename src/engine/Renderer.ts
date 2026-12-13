@@ -43,12 +43,14 @@ const TILE_HIGHLIGHTS: Record<TileType, string> = {
 const CHECKERED: Set<TileType> = new Set(["stone", "grass", "path", "sand", "sidewalk"]);
 
 export interface Camera {
-  // World-pixel coordinates of the top-left corner of the viewport.
+  // World-pixel coordinates of the top-left corner of the visible world rect.
   x: number;
   y: number;
   // Canvas (viewport) size in CSS pixels.
   w: number;
   h: number;
+  // World→screen magnification. 1 = one world pixel is one canvas pixel.
+  zoom: number;
 }
 
 export function render(
@@ -62,21 +64,29 @@ export function render(
 ) {
   ctx.clearRect(0, 0, camera.w, camera.h);
 
-  // Round the camera translation to whole pixels so tile edges stay crisp.
-  // Sub-pixel translate causes anti-aliased seams between fillRect tiles.
-  const camX = Math.round(camera.x);
-  const camY = Math.round(camera.y);
+  const z = camera.zoom;
 
   ctx.save();
-  ctx.translate(-camX, -camY);
+  // Apply zoom first so the translate (in world units) scales with it.
+  ctx.scale(z, z);
+  ctx.translate(-camera.x, -camera.y);
 
-  // Cull tiles outside the viewport — important for large maps.
+  // Cull tiles outside the visible world rect. At zoom != 1 the viewport
+  // covers fewer / more world units than the canvas is wide.
   const cols = scene.tiles[0].length;
   const rows = scene.tiles.length;
-  const startX = Math.max(0, Math.floor(camX / TILE_SIZE));
-  const startY = Math.max(0, Math.floor(camY / TILE_SIZE));
-  const endX = Math.min(cols, Math.ceil((camX + camera.w) / TILE_SIZE) + 1);
-  const endY = Math.min(rows, Math.ceil((camY + camera.h) / TILE_SIZE) + 1);
+  const worldViewW = camera.w / z;
+  const worldViewH = camera.h / z;
+  const startX = Math.max(0, Math.floor(camera.x / TILE_SIZE));
+  const startY = Math.max(0, Math.floor(camera.y / TILE_SIZE));
+  const endX = Math.min(
+    cols,
+    Math.ceil((camera.x + worldViewW) / TILE_SIZE) + 1,
+  );
+  const endY = Math.min(
+    rows,
+    Math.ceil((camera.y + worldViewH) / TILE_SIZE) + 1,
+  );
 
   for (let y = startY; y < endY; y++) {
     for (let x = startX; x < endX; x++) {

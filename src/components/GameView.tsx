@@ -8,49 +8,61 @@ interface Props {
   state: SceneRuntimeState;
   highlightedNpc: string | null;
   highlightedObject: string | null;
+  zoom: number;
+  minZoom: number;
+  maxZoom: number;
+  onZoomChange: (z: number) => void;
 }
 
-export function GameView({ level, state, highlightedNpc, highlightedObject }: Props) {
+export function GameView({
+  level,
+  state,
+  highlightedNpc,
+  highlightedObject,
+  zoom,
+  minZoom,
+  maxZoom,
+  onZoomChange,
+}: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const stateRef = useRef(state);
   const highlightRef = useRef(highlightedNpc);
   const objectHighlightRef = useRef(highlightedObject);
-  const cameraRef = useRef<{ x: number; y: number; initialized: boolean }>({
+  const targetZoomRef = useRef(zoom);
+  const cameraRef = useRef<{
+    x: number;
+    y: number;
+    zoom: number;
+    initialized: boolean;
+  }>({
     x: 0,
     y: 0,
+    zoom: zoom,
     initialized: false,
   });
   stateRef.current = state;
   highlightRef.current = highlightedNpc;
   objectHighlightRef.current = highlightedObject;
+  targetZoomRef.current = zoom;
 
   const worldWidth = level.tiles[0].length * TILE_SIZE;
   const worldHeight = level.tiles.length * TILE_SIZE;
 
-  // Viewport = canvas size. Starts optimistically from window dims minus the
-  // 340px progress panel, then gets corrected by ResizeObserver on the parent
-  // once mounted. Clamped to the world so we never oversize the canvas.
   const [viewport, setViewport] = useState<{ w: number; h: number }>(() => {
     if (typeof window === "undefined") {
       return { w: worldWidth, h: worldHeight };
     }
+    // Rough first-paint estimate; ResizeObserver corrects within one frame.
     const availW = Math.max(300, window.innerWidth - 340 - 16);
-    const availH = Math.max(300, window.innerHeight - 16);
-    return {
-      w: Math.min(worldWidth, availW),
-      h: Math.min(worldHeight, availH),
-    };
+    const availH = Math.max(300, window.innerHeight - 80);
+    return { w: availW, h: availH };
   });
 
-  // Reset camera when the scene changes so we don't lerp from the previous
-  // scene's final position.
   useEffect(() => {
-    cameraRef.current = { x: 0, y: 0, initialized: false };
+    cameraRef.current = { x: 0, y: 0, zoom: targetZoomRef.current, initialized: false };
   }, [level]);
 
-  // Measure the play-stage (the parent) so we don't create a feedback loop
-  // with the canvas's own size.
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -59,17 +71,12 @@ export function GameView({ level, state, highlightedNpc, highlightedObject }: Pr
 
     const measure = () => {
       const rect = parent.getBoundingClientRect();
-      // Small padding so the canvas doesn't butt against the border radius.
       const pad = 12;
       const availW = Math.max(200, Math.floor(rect.width) - pad);
       const availH = Math.max(200, Math.floor(rect.height) - pad);
       setViewport((prev) => {
-        const next = {
-          w: Math.min(worldWidth, availW),
-          h: Math.min(worldHeight, availH),
-        };
-        if (next.w === prev.w && next.h === prev.h) return prev;
-        return next;
+        if (prev.w === availW && prev.h === availH) return prev;
+        return { w: availW, h: availH };
       });
     };
 
@@ -77,7 +84,23 @@ export function GameView({ level, state, highlightedNpc, highlightedObject }: Pr
     const ro = new ResizeObserver(measure);
     ro.observe(parent);
     return () => ro.disconnect();
-  }, [worldWidth, worldHeight]);
+  }, []);
+
+  // Wheel-to-zoom on the canvas. Multiplicative so it feels even across the
+  // range. Non-passive listener (needed to preventDefault page scroll).
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const factor = Math.exp(-e.deltaY * 0.0015);
+      const next = clamp(targetZoomRef.current * factor, minZoom, maxZoom);
+      if (Math.abs(next - targetZoomRef.current) < 0.0005) return;
+      onZoomChange(next);
+    };
+    canvas.addEventListener("wheel", onWheel, { passive: false });
+    return () => canvas.removeEventListener("wheel", onWheel);
+  }, [minZoom, maxZoom, onZoomChange]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -95,26 +118,42 @@ export function GameView({ level, state, highlightedNpc, highlightedObject }: Pr
       const vh = canvas.height;
       const player = stateRef.current.player;
 
-      // Target camera top-left in world pixels. If the world is smaller than
-      // the viewport on an axis, center it (negative camera value pushes the
-      // world right/down). Otherwise, follow the player and clamp to bounds.
+      // Lerp zoom first — the world viewport depends on it.
+      const zoomK = 14;
+      if (!cameraRef.current.initialized) {
+        cameraRef.current.zoom = targetZoomRef.current;
+      } else {
+        const alphaZ = 1 - Math.exp(-dt * zoomK);
+        cameraRef.current.zoom +=
+          (targetZoomRef.current - cameraRef.current.zoom) * alphaZ;
+      }
+      const z = cameraRef.current.zoom;
+
+      // World-space viewport (how many world pixels we can see).
+      const wvw = vw / z;
+      const wvh = vh / z;
+
+      // Target camera top-left in world pixels. Center the world on any axis
+      // where the viewport covers more world than exists; otherwise follow
+      // the player and clamp to world bounds.
       const targetX =
-        worldWidth <= vw
-          ? -(vw - worldWidth) / 2
-          : clamp(player.x - vw / 2, 0, worldWidth - vw);
+        worldWidth <= wvw
+          ? -(wvw - worldWidth) / 2
+          : clamp(player.x - wvw / 2, 0, worldWidth - wvw);
       const targetY =
-        worldHeight <= vh
-          ? -(vh - worldHeight) / 2
-          : clamp(player.y - vh / 2, 0, worldHeight - vh);
+        worldHeight <= wvh
+          ? -(wvh - worldHeight) / 2
+          : clamp(player.y - wvh / 2, 0, worldHeight - wvh);
 
       if (!cameraRef.current.initialized) {
-        cameraRef.current = { x: targetX, y: targetY, initialized: true };
+        cameraRef.current.x = targetX;
+        cameraRef.current.y = targetY;
+        cameraRef.current.initialized = true;
       } else {
-        // Frame-rate independent exponential smoothing. Higher k = snappier.
-        const k = 10;
-        const alpha = 1 - Math.exp(-dt * k);
-        cameraRef.current.x += (targetX - cameraRef.current.x) * alpha;
-        cameraRef.current.y += (targetY - cameraRef.current.y) * alpha;
+        const posK = 10;
+        const alphaP = 1 - Math.exp(-dt * posK);
+        cameraRef.current.x += (targetX - cameraRef.current.x) * alphaP;
+        cameraRef.current.y += (targetY - cameraRef.current.y) * alphaP;
       }
 
       render(
@@ -129,6 +168,7 @@ export function GameView({ level, state, highlightedNpc, highlightedObject }: Pr
           y: cameraRef.current.y,
           w: vw,
           h: vh,
+          zoom: z,
         },
       );
       raf = requestAnimationFrame(frame);
