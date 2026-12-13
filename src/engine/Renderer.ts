@@ -42,6 +42,15 @@ const TILE_HIGHLIGHTS: Record<TileType, string> = {
 // water, street, furniture) just use the base color.
 const CHECKERED: Set<TileType> = new Set(["stone", "grass", "path", "sand", "sidewalk"]);
 
+export interface Camera {
+  // World-pixel coordinates of the top-left corner of the viewport.
+  x: number;
+  y: number;
+  // Canvas (viewport) size in CSS pixels.
+  w: number;
+  h: number;
+}
+
 export function render(
   ctx: CanvasRenderingContext2D,
   scene: SceneDefinition,
@@ -49,13 +58,28 @@ export function render(
   highlightedNpcId: string | null,
   highlightedObjectId: string | null,
   time: number,
+  camera: Camera,
 ) {
-  const w = scene.tiles[0].length * TILE_SIZE;
-  const h = scene.tiles.length * TILE_SIZE;
-  ctx.clearRect(0, 0, w, h);
+  ctx.clearRect(0, 0, camera.w, camera.h);
 
-  for (let y = 0; y < scene.tiles.length; y++) {
-    for (let x = 0; x < scene.tiles[y].length; x++) {
+  // Round the camera translation to whole pixels so tile edges stay crisp.
+  // Sub-pixel translate causes anti-aliased seams between fillRect tiles.
+  const camX = Math.round(camera.x);
+  const camY = Math.round(camera.y);
+
+  ctx.save();
+  ctx.translate(-camX, -camY);
+
+  // Cull tiles outside the viewport — important for large maps.
+  const cols = scene.tiles[0].length;
+  const rows = scene.tiles.length;
+  const startX = Math.max(0, Math.floor(camX / TILE_SIZE));
+  const startY = Math.max(0, Math.floor(camY / TILE_SIZE));
+  const endX = Math.min(cols, Math.ceil((camX + camera.w) / TILE_SIZE) + 1);
+  const endY = Math.min(rows, Math.ceil((camY + camera.h) / TILE_SIZE) + 1);
+
+  for (let y = startY; y < endY; y++) {
+    for (let x = startX; x < endX; x++) {
       const t = scene.tiles[y][x];
       const useHighlight = CHECKERED.has(t) && (x + y) % 2 === 0;
       ctx.fillStyle = useHighlight ? TILE_HIGHLIGHTS[t] : TILE_COLORS[t];
@@ -130,6 +154,8 @@ export function render(
       drawPrompt(ctx, ox, oy - 28, `[E] ${obj.name_en}`);
     }
   }
+
+  ctx.restore();
 }
 
 function drawNPC(
