@@ -122,7 +122,6 @@ export function ChatPanel({
             onChange={(e) => setInput(e.target.value)}
             placeholder={t(level, "input_placeholder")}
             dir={dir}
-            disabled={loading}
           />
           <button type="submit" disabled={loading || !input.trim()}>
             {t(level, "send")}
